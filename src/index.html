@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WhatsApp 聚合多开</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-icon">W</div><div><b>WA Workspace</b><small>WhatsApp 聚合多开</small></div></div>
+      <div class="side-heading">账号工作区 <span id="totalCount">0/20</span></div>
+      <div id="accountNav" class="account-nav"></div>
+      <div class="side-bottom">
+        <div class="safe-note">每个账号使用独立登录空间<br>登录数据仅保存在本机</div>
+        <button id="openDataBtn" class="side-link">⚙ 打开数据目录</button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">MULTI-ACCOUNT DESKTOP</div><h1>账号控制台</h1></div>
+        <div class="top-actions"><button id="addBtn" class="primary">＋ 添加账号</button></div>
+      </header>
+      <section class="hero">
+        <div>
+          <div class="hero-tag">独立窗口 · 独立会话</div>
+          <h2>集中管理，分别打开</h2>
+          <p>在这里管理最多 20 个 WhatsApp 账号。点击账号即可在独立桌面窗口中打开 WhatsApp Web。</p>
+          <div class="hero-actions">
+            <button id="openSelectedBtn" class="primary">打开选中账号</button>
+            <button id="openAllBtn" class="secondary">分批打开全部</button>
+          </div>
+        </div>
+        <div class="hero-art"><div class="bubble">W</div><div class="orbit"></div></div>
+      </section>
+      <section class="section-head">
+        <div><h3>我的账号</h3><p>每个账号的登录状态互相隔离</p></div>
+        <select id="groupFilter"><option value="全部分组">全部分组</option></select>
+      </section>
+      <section id="cards" class="cards"></section>
+      <footer><span id="statusText">就绪</span><span>建议 16GB 内存同时打开 4–6 个账号</span></footer>
+    </main>
+  </div>
+  <dialog id="accountDialog">
+    <form id="accountForm" method="dialog">
+      <div class="dialog-head"><h3 id="dialogTitle">添加账号</h3><button type="button" id="closeDialog" class="icon-btn">×</button></div>
+      <input type="hidden" id="accountId">
+      <label>账号名称<input id="accountName" maxlength="40" placeholder="例如：工作号 01" required></label>
+      <label>分组<input id="accountGroup" maxlength="30" placeholder="例如：工作号 / 客户号" value="未分组"></label>
+      <label>备注<input id="accountNote" maxlength="100" placeholder="可选，例如：客户服务"></label>
+      <div class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">取消</button><button type="submit" class="primary">保存</button></div>
+    </form>
+  </dialog>
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "name": "whatsapp-aggregator",
+  "version": "1.0.0",
+  "description": "Multi-account WhatsApp Web window manager for Windows",
+  "main": "src/main.js",
+  "author": "Local User",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^34.3.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "local.whatsapp.aggregator",
+    "productName": "WhatsApp 聚合多开",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "WhatsApp 聚合多开"
+    }
+  }
+}
