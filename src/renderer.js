@@ -8,19 +8,28 @@ let dragJustEnded = false;
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function setStatus(text) { $('statusPill').textContent = text; }
+function setStatus(_text) { /* Status is intentionally omitted from the compact workspace UI. */ }
 function render() {
   $('totalCount').textContent = `${accounts.length}/20`;
   $('accountNav').innerHTML = accounts.map((a, i) => `
     <button class="nav-item ${activeId === a.id ? 'active' : ''}" data-id="${esc(a.id)}" draggable="true" title="拖动以调整顺序">\n      <span class="drag-handle" aria-hidden="true">⠿</span>
       <span class="nav-dot">W</span>
-      <span class="nav-label"><b>${esc(a.name)}</b><small>${esc(a.group || '未分组')}</small></span>
+      <span class="nav-label"><b>${esc(a.name)}</b></span>
       ${activeId === a.id ? '<span class="nav-state">当前</span>' : ''}
     </button>`).join('');
   $('accountNav').querySelectorAll('[data-id]').forEach(btn => {
     btn.addEventListener('click', () => {
       if (dragJustEnded) { dragJustEnded = false; return; }
       selectAccount(btn.dataset.id);
+    });
+    btn.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      const menu = $('accountContextMenu');
+      menu.dataset.accountId = btn.dataset.id;
+      menu.hidden = false;
+      const width = 150, height = 44;
+      menu.style.left = Math.min(event.clientX, window.innerWidth - width - 8) + 'px';
+      menu.style.top = Math.min(event.clientY, window.innerHeight - height - 8) + 'px';
     });
     btn.addEventListener('dragstart', event => {
       draggedAccountId = btn.dataset.id;
@@ -67,15 +76,17 @@ function render() {
       $('accountNav').querySelectorAll('.dragging,.drag-over-top,.drag-over-bottom').forEach(node => node.classList.remove('dragging','drag-over-top','drag-over-bottom'));
     });
   });
-  $('editActiveBtn').disabled = !activeId;
-  if (activeId) {
-    const a = accounts.find(x => x.id === activeId);
-    $('activeName').textContent = a ? a.name : 'WhatsApp';
-  } else {
-    $('activeName').textContent = '选择一个账号';
-  }
+  
 }
 async function reload() { accounts = await window.waApp.listAccounts(); render(); }
+document.addEventListener('click', event => { if (!event.target.closest('#accountContextMenu')) $('accountContextMenu').hidden = true; });
+$('contextEdit').addEventListener('click', () => {
+  const id = $('accountContextMenu').dataset.accountId;
+  $('accountContextMenu').hidden = true;
+  const account = accounts.find(item => item.id === id);
+  if (account) showDialog(account);
+});
+window.addEventListener('blur', () => { $('accountContextMenu').hidden = true; });
 async function selectAccount(id) {
   try {
     activeId = id;
@@ -100,7 +111,6 @@ async function showDialog(account = null) {
   $('dialogTitle').textContent = account ? '编辑账号' : '添加账号';
   $('accountId').value = account?.id || '';
   $('accountName').value = account?.name || '';
-  $('accountGroup').value = account?.group || '未分组';
   $('accountNote').value = account?.note || '';
   $('accountDialog').showModal();
   $('accountName').focus();
@@ -125,10 +135,6 @@ $('closeDialog').addEventListener('click', closeDialog);
 $('cancelDialog').addEventListener('click', closeDialog);
 $('accountDialog').addEventListener('close', () => {
   window.waApp.dialogClose();
-});
-$('editActiveBtn').addEventListener('click', () => {
-  const a = accounts.find(x => x.id === activeId);
-  if (a) showDialog(a);
 });
 $('accountForm').addEventListener('submit', async (e) => {
   e.preventDefault();
