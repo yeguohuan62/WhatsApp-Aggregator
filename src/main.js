@@ -10,6 +10,7 @@ let managerWindow = null;
 let activeView = null;
 let activeAccountId = null;
 let activeViewDetachedForDialog = false;
+const accountViews = new Map();
 
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -40,36 +41,37 @@ function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
   return { x: 246, y: 76, width: Math.max(320, width - 246), height: Math.max(240, height - 76) };
 }
-function removeActiveView() {
-  if (!activeView) return;
+function detachActiveView() {
+  if (!activeView || !managerWindow || managerWindow.isDestroyed()) return;
   try {
     managerWindow.contentView.removeChildView(activeView);
-    activeView.webContents.close();
   } catch {}
-  activeView = null;
-  activeAccountId = null;
-  activeViewDetachedForDialog = false;
+}
+function disposeAccountView(id) {
+  const view = accountViews.get(id);
+  if (!view) return;
+  try {
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      managerWindow.contentView.removeChildView(view);
+    }
+    view.webContents.close();
+  } catch {}
+  accountViews.delete(id);
+  if (activeAccountId === id) {
+    activeView = null;
+    activeAccountId = null;
+    activeViewDetachedForDialog = false;
+  }
 }
 function updateActiveViewBounds() {
-  if (activeView && managerWindow && !managerWindow.isDestroyed()) {
+  if (activeView && managerWindow && !managerWindow.isDestroyed() && !activeViewDetachedForDialog) {
     activeView.setBounds(contentBounds());
   }
 }
-function showAccountView(account) {
-  if (!managerWindow || managerWindow.isDestroyed()) return;
-  if (activeAccountId === account.id && activeView) {
-    managerWindow.focus();
-    return;
-  }
-
-  // Keep only the currently selected account's renderer alive to limit RAM.
-  // Its persistent partition retains cookies and local storage after the view is closed.
-  removeActiveView();
-
+function createAccountView(account) {
   const partition = accountPartition(account.id);
   const ses = session.fromPartition(partition);
   ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
-
   ses.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(['notifications', 'media', 'audioCapture', 'videoCapture'].includes(permission));
   });
@@ -83,14 +85,8 @@ function showAccountView(account) {
     }
   });
 
-  activeView = view;
-  activeAccountId = account.id;
-  managerWindow.contentView.addChildView(view);
-  view.setBounds(contentBounds());
   view.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://web.whatsapp.com/')) {
-      return { action: 'allow' };
-    }
+    if (url.startsWith('https://web.whatsapp.com/')) return { action: 'allow' };
     shell.openExternal(url);
     return { action: 'deny' };
   });
@@ -103,12 +99,41 @@ function showAccountView(account) {
       });
     }
   });
-  managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
-  view.webContents.loadURL(WA_URL).catch((error) => {
+  accountViews.set(account.id, view);
+  view.webContents.loadURL(WA_URL).then(() => {
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
+    }
+  }).catch((error) => {
     if (managerWindow && !managerWindow.isDestroyed()) {
       managerWindow.webContents.send('account:error', { id: account.id, message: error.message });
     }
   });
+  return view;
+}
+function showAccountView(account) {
+  if (!managerWindow || managerWindow.isDestroyed()) return;
+  if (activeAccountId === account.id && activeView) {
+    managerWindow.focus();
+    return;
+  }
+
+  // Detach the previous view without closing it. Each account keeps its live
+  // WhatsApp Web renderer and persistent session, so switching is immediate.
+  detachActiveView();
+
+  let view = accountViews.get(account.id);
+  if (!view || view.webContents.isDestroyed()) {
+    view = createAccountView(account);
+  } else {
+    managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
+  }
+
+  activeView = view;
+  activeAccountId = account.id;
+  activeViewDetachedForDialog = false;
+  managerWindow.contentView.addChildView(view);
+  view.setBounds(contentBounds());
   managerWindow.focus();
 }
 
@@ -131,6 +156,10 @@ function createManager() {
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
   managerWindow.on('resize', updateActiveViewBounds);
   managerWindow.on('closed', () => {
+    for (const [id, view] of accountViews) {
+      try { view.webContents.close(); } catch {}
+    }
+    accountViews.clear();
     activeView = null;
     activeAccountId = null;
     managerWindow = null;
@@ -184,7 +213,8 @@ ipcMain.handle('accounts:update', (_event, payload) => {
 ipcMain.handle('accounts:delete', (_event, id) => {
   const items = readAccounts();
   if (!items.some(x => x.id === id)) return items;
-  if (activeAccountId === id) removeActiveView();
+  if (activeAccountId === id) detachActiveView();
+  disposeAccountView(id);
   const next = items.filter(x => x.id !== id);
   writeAccounts(next);
   sendAccounts();
