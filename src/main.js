@@ -3,6 +3,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const MAX_ACCOUNTS = 20;
+// Keep only the six most recently used live WebContentsViews in memory.
+// Each account's persistent session partition remains on disk after a view is closed.
+const MAX_CACHED_VIEWS = 6;
 const WA_URL = 'https://web.whatsapp.com/';
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
 
@@ -66,6 +69,23 @@ function disposeAccountView(id) {
 function updateActiveViewBounds() {
   if (activeView && managerWindow && !managerWindow.isDestroyed() && !activeViewDetachedForDialog) {
     activeView.setBounds(contentBounds());
+  }
+}
+function touchAccountView(id, view) {
+  // Map insertion order is used as an LRU list: oldest entry first.
+  accountViews.delete(id);
+  accountViews.set(id, view);
+}
+function trimAccountViewCache() {
+  while (accountViews.size > MAX_CACHED_VIEWS) {
+    const oldestId = accountViews.keys().next().value;
+    if (oldestId === activeAccountId) {
+      // The active page must never be evicted; move it to the newest position.
+      const active = accountViews.get(oldestId);
+      touchAccountView(oldestId, active);
+      continue;
+    }
+    disposeAccountView(oldestId);
   }
 }
 function createAccountView(account) {
@@ -133,8 +153,12 @@ function showAccountView(account) {
   activeView = view;
   activeAccountId = account.id;
   activeViewDetachedForDialog = false;
+  touchAccountView(account.id, view);
   managerWindow.contentView.addChildView(view);
   view.setBounds(contentBounds());
+  // Evict least-recently-used inactive views after the new active view is attached.
+  // Persistent per-account sessions keep login data for a later reload.
+  trimAccountViewCache();
   managerWindow.focus();
 }
 
