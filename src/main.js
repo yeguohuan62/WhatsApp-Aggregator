@@ -3,12 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const MAX_ACCOUNTS = 20;
-// Keep only the six most recently used live WebContentsViews in memory.
-// Each account's persistent session partition remains on disk after a view is closed.
-const MAX_CACHED_VIEWS = 6;
-const IDLE_HIBERNATION_MS = 20 * 60 * 1000;
-const HIBERNATION_CHECK_MS = 60 * 1000;
-const accountLastUsed = new Map();
+// Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
 const WA_URL = 'https://web.whatsapp.com/';
 const WA_ORIGIN = 'https://web.whatsapp.com';
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
@@ -157,7 +152,6 @@ function disposeAccountView(id) {
     view.webContents.close();
   } catch {}
   accountViews.delete(id);
-  accountLastUsed.delete(id);
   if (activeAccountId === id) {
     activeView = null;
     activeAccountId = null;
@@ -173,28 +167,6 @@ function touchAccountView(id, view) {
   // Map insertion order is used as an LRU list: oldest entry first.
   accountViews.delete(id);
   accountViews.set(id, view);
-  accountLastUsed.set(id, Date.now());
-  view.__waLastUsedAt = Date.now();
-}
-function trimAccountViewCache() {
-  // Keep the active page plus the five most recently used inactive pages.
-  // Find an inactive victim directly so a stale active entry cannot cause an
-  // LRU rotation loop during rapid account switching.
-  while (accountViews.size > MAX_CACHED_VIEWS) {
-    const oldestInactiveId = [...accountViews.keys()].find(id => id !== activeAccountId);
-    if (!oldestInactiveId) break;
-    disposeAccountView(oldestInactiveId);
-  }
-}
-function hibernateIdleViews() {
-  const now = Date.now();
-  for (const [id] of accountViews) {
-    if (id === activeAccountId) continue;
-    const lastUsed = accountLastUsed.get(id) || now;
-    if (now - lastUsed >= IDLE_HIBERNATION_MS) {
-      disposeAccountView(id);
-    }
-  }
 }
 function createAccountView(account) {
   const partition = accountPartition(account.id);
@@ -311,9 +283,6 @@ function showAccountView(account) {
   touchAccountView(account.id, view);
   managerWindow.contentView.addChildView(view);
   view.setBounds(contentBounds());
-  // Evict least-recently-used inactive views after the new active view is attached.
-  // Persistent per-account sessions keep login data for a later reload.
-  trimAccountViewCache();
   managerWindow.focus();
 }
 
@@ -487,7 +456,13 @@ ipcMain.handle('accounts:delete', (_event, id) => {
   sendAccounts();
   return next;
 });
-ipcMain.handle('accounts:open-window', (_event, id) => {\n  const account = readAccounts().find(x => x.id === id);\n  if (!account) throw new Error('找不到该账号');\n  openAccountWindow(account);\n  return true;\n});\nipcMain.handle('accounts:select', (_event, id) => {
+ipcMain.handle('accounts:open-window', (_event, id) => {
+  const account = readAccounts().find(x => x.id === id);
+  if (!account) throw new Error('找不到该账号');
+  openAccountWindow(account);
+  return true;
+});
+ipcMain.handle('accounts:select', (_event, id) => {
   const account = readAccounts().find(x => x.id === id);
   if (!account) throw new Error('找不到该账号');
   showAccountView(account);
@@ -498,7 +473,6 @@ ipcMain.handle('app:openData', () => shell.openPath(app.getPath('userData')));
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   createManager();
-  setInterval(hibernateIdleViews, HIBERNATION_CHECK_MS);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createManager();
   });
