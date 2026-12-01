@@ -327,6 +327,21 @@ ipcMain.handle('ui:dialog-close', () => {
 });
 
 ipcMain.handle('accounts:list', () => readAccounts());
+ipcMain.handle('accounts:reorder', (_event, orderedIds) => {
+  if (!Array.isArray(orderedIds) || orderedIds.length > MAX_ACCOUNTS) throw new Error('账号排序数据无效');
+  const items = readAccounts();
+  const currentIds = new Set(items.map(item => item.id));
+  const requestedIds = orderedIds.map(id => String(id));
+  if (requestedIds.length !== items.length || new Set(requestedIds).size !== items.length || requestedIds.some(id => !currentIds.has(id))) {
+    throw new Error('账号列表已变化，请刷新后重试');
+  }
+  const byId = new Map(items.map(item => [item.id, item]));
+  const reordered = requestedIds.map(id => byId.get(id));
+  writeAccounts(reordered);
+  sendAccounts();
+  return reordered;
+});
+
 ipcMain.handle('accounts:add', (_event, payload) => {
   const items = readAccounts();
   if (items.length >= MAX_ACCOUNTS) throw new Error(`最多管理 ${MAX_ACCOUNTS} 个账号`);
