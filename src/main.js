@@ -22,16 +22,104 @@ const accountViews = new Map();
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
 }
+function backupDirectory() {
+  return path.join(app.getPath('userData'), 'account-backups');
+}
+function validateAccountData(data) {
+  if (!Array.isArray(data) || data.length > MAX_ACCOUNTS) {
+    throw new Error('账号配置格式无效或账号数量超出限制');
+  }
+  const ids = new Set();
+  const names = new Set();
+  for (const item of data) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error('账号配置中包含无效记录');
+    }
+    const id = String(item.id || '').trim();
+    const name = String(item.name || '').trim();
+    if (!id || !name) throw new Error('账号配置缺少必要的 ID 或名称');
+    const normalizedName = name.toLocaleLowerCase();
+    if (ids.has(id) || names.has(normalizedName)) {
+      throw new Error('账号配置包含重复的 ID 或名称');
+    }
+    ids.add(id);
+    names.add(normalizedName);
+  }
+  return data;
+}
+function parseAccountsFile(filePath) {
+  return validateAccountData(JSON.parse(fs.readFileSync(filePath, 'utf8')));
+}
+function listAccountBackups() {
+  const dir = backupDirectory();
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter(name => /^accounts-.*\\.json$/i.test(name))
+    .map(name => {
+      const fullPath = path.join(dir, name);
+      return { fullPath, modified: fs.statSync(fullPath).mtimeMs };
+    })
+    .sort((a, b) => b.modified - a.modified);
+}
+function restoreLatestAccountBackup() {
+  for (const backup of listAccountBackups()) {
+    try {
+      const items = parseAccountsFile(backup.fullPath);
+      const target = configPath();
+      const temp = `${target}.${process.pid}.restore.tmp`;
+      fs.copyFileSync(backup.fullPath, temp);
+      fs.renameSync(temp, target);
+      return items;
+    } catch {}
+  }
+  return null;
+}
 function readAccounts() {
+  const filePath = configPath();
+  if (!fs.existsSync(filePath)) {
+    const restored = restoreLatestAccountBackup();
+    return restored || [];
+  }
   try {
-    const data = JSON.parse(fs.readFileSync(configPath(), 'utf8'));
-    return Array.isArray(data) ? data.slice(0, MAX_ACCOUNTS) : [];
-  } catch {
-    return [];
+    return parseAccountsFile(filePath);
+  } catch (error) {
+    const corruptPath = `${filePath}.corrupt-${Date.now()}.json`;
+    try {
+      fs.renameSync(filePath, corruptPath);
+    } catch (renameError) {
+      throw new Error(`账号配置无法读取，且无法安全保留损坏文件：${renameError.message}`);
+    }
+    const restored = restoreLatestAccountBackup();
+    if (restored) return restored;
+    throw new Error(`账号配置文件已损坏，原文件已保留为 ${path.basename(corruptPath)}。未找到可用备份；为保护数据，程序不会创建空配置覆盖它。`);
+  }
+}
+function pruneAccountBackups() {
+  const backups = listAccountBackups();
+  for (const backup of backups.slice(10)) {
+    try { fs.unlinkSync(backup.fullPath); } catch {}
   }
 }
 function writeAccounts(items) {
-  fs.writeFileSync(configPath(), JSON.stringify(items, null, 2), 'utf8');
+  validateAccountData(items);
+  const filePath = configPath();
+  fs.mkdirSync(backupDirectory(), { recursive: true });
+  if (fs.existsSync(filePath)) {
+    // Back up only a verified account index. WhatsApp session partitions are
+    // deliberately not copied, renamed, or modified by this backup routine.
+    parseAccountsFile(filePath);
+    const backupPath = path.join(backupDirectory(), `accounts-${Date.now()}-${process.pid}.json`);
+    fs.copyFileSync(filePath, backupPath);
+    pruneAccountBackups();
+  }
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(items, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tempPath, filePath);
+  } catch (error) {
+    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch {}
+    throw new Error(`保存账号配置失败，原有配置已保留：${error.message}`);
+  }
 }
 function safeId(id) {
   return String(id).replace(/[^a-zA-Z0-9_-]/g, '');
@@ -81,17 +169,16 @@ function touchAccountView(id, view) {
   accountViews.delete(id);
   accountViews.set(id, view);
   accountLastUsed.set(id, Date.now());
+  view.__waLastUsedAt = Date.now();
 }
 function trimAccountViewCache() {
+  // Keep the active page plus the five most recently used inactive pages.
+  // Find an inactive victim directly so a stale active entry cannot cause an
+  // LRU rotation loop during rapid account switching.
   while (accountViews.size > MAX_CACHED_VIEWS) {
-    const oldestId = accountViews.keys().next().value;
-    if (oldestId === activeAccountId) {
-      // The active page must never be evicted; move it to the newest position.
-      const active = accountViews.get(oldestId);
-      touchAccountView(oldestId, active);
-      continue;
-    }
-    disposeAccountView(oldestId);
+    const oldestInactiveId = [...accountViews.keys()].find(id => id !== activeAccountId);
+    if (!oldestInactiveId) break;
+    disposeAccountView(oldestInactiveId);
   }
 }
 function hibernateIdleViews() {
@@ -133,6 +220,7 @@ function createAccountView(account) {
     }
   });
 
+  view.__waFailed = false;
   view.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const parsed = new URL(url);
@@ -155,16 +243,29 @@ function createAccountView(account) {
     }
   });
   view.webContents.on('page-title-updated', (event) => event.preventDefault());
-  view.webContents.on('render-process-gone', (_event, details) => {
+  view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    view.__waFailed = true;
     if (managerWindow && !managerWindow.isDestroyed()) {
       managerWindow.webContents.send('account:error', {
         id: account.id,
-        message: `WhatsApp 页面进程已退出（${details.reason}）。请重新选择该账号。`
+        message: `WhatsApp 页面加载失败（${errorDescription}）。再次点击账号可重试。`
+      });
+    }
+  });
+  view.webContents.on('render-process-gone', (_event, details) => {
+    view.__waFailed = true;
+    disposeAccountView(account.id);
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      managerWindow.webContents.send('account:error', {
+        id: account.id,
+        message: `WhatsApp 页面进程已退出（${details.reason}）。再次点击账号可重新加载。`
       });
     }
   });
   accountViews.set(account.id, view);
   view.webContents.loadURL(WA_URL).then(() => {
+    view.__waFailed = false;
     if (managerWindow && !managerWindow.isDestroyed()) {
       managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
     }
@@ -177,17 +278,22 @@ function createAccountView(account) {
 }
 function showAccountView(account) {
   if (!managerWindow || managerWindow.isDestroyed()) return;
-  if (activeAccountId === account.id && activeView) {
+  if (activeAccountId === account.id && activeView && !activeView.__waFailed && !activeView.webContents.isCrashed()) {
     managerWindow.focus();
     return;
   }
+  if (activeAccountId === account.id && activeView) disposeAccountView(account.id);
 
   // Detach the previous view without closing it. Chromium automatically
   // throttles background rendering/timers for detached account views.
   detachActiveView();
 
   let view = accountViews.get(account.id);
-  if (!view || view.webContents.isDestroyed()) {
+  if (view && (view.__waFailed || view.webContents.isDestroyed() || view.webContents.isCrashed())) {
+    disposeAccountView(account.id);
+    view = null;
+  }
+  if (!view) {
     view = createAccountView(account);
   } else {
     managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });

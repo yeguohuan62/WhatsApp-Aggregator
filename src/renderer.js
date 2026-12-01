@@ -66,7 +66,7 @@ function render() {
         render();
       } catch (error) {
         alert(error.message || '保存排序失败');
-        await reload();
+        await reload().catch(() => {});
       }
     });
     btn.addEventListener('dragend', () => {
@@ -78,7 +78,16 @@ function render() {
   });
   
 }
-async function reload() { accounts = await window.waApp.listAccounts(); render(); }
+async function reload() {
+  try {
+    accounts = await window.waApp.listAccounts();
+    render();
+  } catch (error) {
+    $('errorBox').textContent = error.message || '无法读取账号配置。为保护数据，程序没有清空或覆盖账号文件。';
+    $('errorBox').hidden = false;
+    throw error;
+  }
+}
 document.addEventListener('click', event => { if (!event.target.closest('#accountContextMenu')) $('accountContextMenu').hidden = true; });
 $('contextEdit').addEventListener('click', () => {
   const id = $('accountContextMenu').dataset.accountId;

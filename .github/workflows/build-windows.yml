@@ -22,6 +22,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Generate and commit dependency lockfile
         shell: pwsh
@@ -31,29 +32,37 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add package-lock.json
-            git commit -m "Add generated npm dependency lockfile"
+            git commit -m "Refresh locked dependencies"
             git push
           }
 
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Audit npm dependencies
-        run: npm audit --audit-level=high
+      - name: Check JavaScript syntax
+        run: npm run check
+
+      - name: Audit all dependency severities
+        run: npm run audit
 
       - name: Build Windows installer
         run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
 
-      - name: Generate SHA256 checksums
+      - name: Generate and verify SHA256 checksums
         shell: pwsh
         run: |
           $files = Get-ChildItem -Path dist -Filter *.exe
           if (-not $files -or $files.Count -eq 0) { throw "No EXE installer was produced." }
           foreach ($file in $files) {
-            $hash = Get-FileHash -Path $file.FullName -Algorithm SHA256
-            "$($hash.Hash)  $($file.Name)" | Out-File -FilePath "$($file.FullName).sha256" -Encoding ascii
+            if ($file.Length -lt 1MB) { throw "Installer is unexpectedly small: $($file.Name)" }
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
+            $checksumPath = "$($file.FullName).sha256"
+            "$hash  $($file.Name)" | Out-File -FilePath $checksumPath -Encoding ascii
+            $recorded = (Get-Content $checksumPath -Raw).Trim().Split(' ')[0]
+            $verified = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
+            if ($recorded -ne $verified) { throw "SHA256 verification failed: $($file.Name)" }
           }
 
       - name: Upload installer and checksum
