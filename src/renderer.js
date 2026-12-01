@@ -27,7 +27,7 @@ function render() {
       const menu = $('accountContextMenu');
       menu.dataset.accountId = btn.dataset.id;
       menu.hidden = false;
-      const width = 150, height = 44;
+      const width = 174, height = 78;
       menu.style.left = Math.min(event.clientX, window.innerWidth - width - 8) + 'px';
       menu.style.top = Math.min(event.clientY, window.innerHeight - height - 8) + 'px';
     });
@@ -89,6 +89,15 @@ async function reload() {
   }
 }
 document.addEventListener('click', event => { if (!event.target.closest('#accountContextMenu')) $('accountContextMenu').hidden = true; });
+$('contextOpenWindow').addEventListener('click', async () => {
+  const id = $('accountContextMenu').dataset.accountId;
+  $('accountContextMenu').hidden = true;
+  try {
+    await window.waApp.openAccountWindow(id);
+  } catch (error) {
+    alert(error.message || '无法打开独立账号窗口');
+  }
+});
 $('contextEdit').addEventListener('click', () => {
   const id = $('accountContextMenu').dataset.accountId;
   $('accountContextMenu').hidden = true;
