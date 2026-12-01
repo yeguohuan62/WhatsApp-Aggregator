@@ -41,7 +41,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "WhatsApp 聚合多开"
+      "shortcutName": "WhatsApp 聚合多开",
+      "differentialPackage": false
     },
     "allowMissingDependencies": false,
     "artifactName": "WhatsApp-Aggregator-Setup-${version}.${ext}",
@@ -52,6 +53,12 @@
         "repo": "WhatsApp-Aggregator",
         "publishAutoUpdate": false
       }
+    ],
+    "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "zh-CN"
     ]
   },
   "overrides": {
