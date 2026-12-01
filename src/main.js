@@ -111,7 +111,8 @@ function createAccountView(account) {
       partition,
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      preload: path.join(__dirname, 'wa-preload.js')
     }
   });
 
@@ -183,12 +184,17 @@ function translationAgentSource() {
       } finally { box.dataset.busy = '0'; }
     }
     function processMessages() {
-      if (activeChatIsGroup()) return;
+      if (activeChatIsGroup()) {
+        document.querySelectorAll('#main .wa-translation-box').forEach(box => box.remove());
+        document.querySelectorAll('#main [data-wa-translation-ready]').forEach(node => delete node.dataset.waTranslationReady);
+        return;
+      }
       const nodes = document.querySelectorAll('#main .message-in, #main .message-out');
       for (const node of nodes) {
         if (node.dataset.waTranslationReady === '1') continue;
         const text = messageText(node);
         if (!text || text.length < 2) continue;
+        if (settings.targetLanguage.startsWith('Chinese') && /[\\u3400-\\u9fff]/.test(text)) continue;
         node.dataset.waTranslationReady = '1';
         const box = document.createElement('div');
         box.className = 'wa-translation-box';
@@ -217,8 +223,9 @@ function translationAgentSource() {
 }
 function injectTranslationAgent(view) {
   if (!view || view.webContents.isDestroyed()) return;
-  view.webContents.executeJavaScript(translationAgentSource()).catch(() => {});
-  view.webContents.send('translation:settings', publicTranslationSettings());
+  view.webContents.executeJavaScript(translationAgentSource()).then(() => {
+    if (!view.webContents.isDestroyed()) view.webContents.send('translation:settings', publicTranslationSettings());
+  }).catch(() => {});
 }
 function broadcastTranslationSettings() {
   const settings = publicTranslationSettings();
