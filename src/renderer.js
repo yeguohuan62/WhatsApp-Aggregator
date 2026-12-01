@@ -2,6 +2,8 @@ const $ = (id) => document.getElementById(id);
 let accounts = [];
 let activeId = null;
 let editingId = null;
+let draggedAccountId = null;
+let dragJustEnded = false;
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,12 +12,61 @@ function setStatus(text) { $('statusPill').textContent = text; }
 function render() {
   $('totalCount').textContent = `${accounts.length}/20`;
   $('accountNav').innerHTML = accounts.map((a, i) => `
-    <button class="nav-item ${activeId === a.id ? 'active' : ''}" data-id="${esc(a.id)}">
+    <button class="nav-item ${activeId === a.id ? 'active' : ''}" data-id="${esc(a.id)}" draggable="true" title="拖动以调整顺序">\n      <span class="drag-handle" aria-hidden="true">⠿</span>
       <span class="nav-dot">W</span>
       <span class="nav-label"><b>${esc(a.name)}</b><small>${esc(a.group || '未分组')}</small></span>
       ${activeId === a.id ? '<span class="nav-state">当前</span>' : ''}
     </button>`).join('');
-  $('accountNav').querySelectorAll('[data-id]').forEach(btn => btn.addEventListener('click', () => selectAccount(btn.dataset.id)));
+  $('accountNav').querySelectorAll('[data-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (dragJustEnded) { dragJustEnded = false; return; }
+      selectAccount(btn.dataset.id);
+    });
+    btn.addEventListener('dragstart', event => {
+      draggedAccountId = btn.dataset.id;
+      btn.classList.add('dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', draggedAccountId);
+    });
+    btn.addEventListener('dragover', event => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      const rect = btn.getBoundingClientRect();
+      btn.classList.toggle('drag-over-top', event.clientY < rect.top + rect.height / 2);
+      btn.classList.toggle('drag-over-bottom', event.clientY >= rect.top + rect.height / 2);
+    });
+    btn.addEventListener('dragleave', () => btn.classList.remove('drag-over-top', 'drag-over-bottom'));
+    btn.addEventListener('drop', async event => {
+      event.preventDefault();
+      const targetId = btn.dataset.id;
+      const sourceId = draggedAccountId || event.dataTransfer.getData('text/plain');
+      btn.classList.remove('drag-over-top', 'drag-over-bottom');
+      if (!sourceId || sourceId === targetId) return;
+      const from = accounts.findIndex(item => item.id === sourceId);
+      const to = accounts.findIndex(item => item.id === targetId);
+      if (from < 0 || to < 0) return;
+      const [moved] = accounts.splice(from, 1);
+      const targetRect = btn.getBoundingClientRect();
+      let insertAt = to;
+      if (event.clientY >= targetRect.top + targetRect.height / 2) insertAt = to + (from < to ? 0 : 1);
+      else insertAt = to - (from < to ? 1 : 0);
+      accounts.splice(Math.max(0, Math.min(accounts.length, insertAt)), 0, moved);
+      render();
+      try {
+        accounts = await window.waApp.reorderAccounts(accounts.map(item => item.id));
+        render();
+      } catch (error) {
+        alert(error.message || '保存排序失败');
+        await reload();
+      }
+    });
+    btn.addEventListener('dragend', () => {
+      dragJustEnded = true;
+      setTimeout(() => { dragJustEnded = false; }, 0);
+      draggedAccountId = null;
+      $('accountNav').querySelectorAll('.dragging,.drag-over-top,.drag-over-bottom').forEach(node => node.classList.remove('dragging','drag-over-top','drag-over-bottom'));
+    });
+  });
   $('editActiveBtn').disabled = !activeId;
   if (activeId) {
     const a = accounts.find(x => x.id === activeId);
