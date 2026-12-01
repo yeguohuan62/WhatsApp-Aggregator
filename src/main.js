@@ -100,6 +100,7 @@ function createAccountView(account) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      backgroundThrottling: true,
       preload: path.join(__dirname, 'wa-preload.js')
     }
   });
@@ -204,7 +205,7 @@ function translationAgentSource() {
       window.__waTranslateTimer = setTimeout(processMessages, 500);
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
-    setInterval(processMessages, 2500);
+    // MutationObserver is the only message watcher; avoid periodic full-DOM scans.
     window.__waTranslateRefresh = processMessages;
     processMessages();
   })();`;
@@ -262,8 +263,8 @@ function showAccountView(account) {
     return;
   }
 
-  // Detach the previous view without closing it. Each account keeps its live
-  // WhatsApp Web renderer and persistent session, so switching is immediate.
+  // Detach the previous view without closing it. Chromium automatically
+  // throttles background rendering/timers for detached account views.
   detachActiveView();
 
   let view = accountViews.get(account.id);
