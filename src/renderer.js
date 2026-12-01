@@ -41,7 +41,10 @@ async function selectAccount(id) {
     setStatus('加载失败');
   }
 }
-function showDialog(account = null) {
+async function showDialog(account = null) {
+  // The embedded WhatsApp WebContentsView sits above the manager page.
+  // Temporarily detach it so the HTML dialog can appear above the whole workspace.
+  await window.waApp.dialogOpen();
   editingId = account?.id || null;
   $('dialogTitle').textContent = account ? '编辑账号' : '添加账号';
   $('accountId').value = account?.id || '';
@@ -63,8 +66,15 @@ async function deleteActive() {
 }
 $('addBtn').addEventListener('click', () => accounts.length >= 20 ? alert('最多管理 20 个账号') : showDialog());
 $('welcomeAddBtn').addEventListener('click', () => $('addBtn').click());
-$('closeDialog').addEventListener('click', () => $('accountDialog').close());
-$('cancelDialog').addEventListener('click', () => $('accountDialog').close());
+async function closeDialog() {
+  $('accountDialog').close();
+  await window.waApp.dialogClose();
+}
+$('closeDialog').addEventListener('click', closeDialog);
+$('cancelDialog').addEventListener('click', closeDialog);
+$('accountDialog').addEventListener('close', () => {
+  window.waApp.dialogClose();
+});
 $('editActiveBtn').addEventListener('click', () => {
   const a = accounts.find(x => x.id === activeId);
   if (a) showDialog(a);
@@ -76,6 +86,7 @@ $('accountForm').addEventListener('submit', async (e) => {
     if (editingId) await window.waApp.updateAccount(data);
     else await window.waApp.addAccount(data);
     $('accountDialog').close();
+    await window.waApp.dialogClose();
     const wasNew = !editingId;
     await reload();
     if (wasNew && accounts.length) await selectAccount(accounts[accounts.length - 1].id);
