@@ -94,6 +94,30 @@ $('accountForm').addEventListener('submit', async (e) => {
   } catch (err) { alert(err.message); }
 });
 $('openDataBtn').addEventListener('click', () => window.waApp.openData());
+async function openTranslationSettings() {
+  const settings = await window.waApp.getTranslationSettings();
+  $('translationApiKey').value = '';
+  $('translationApiKey').placeholder = settings.hasApiKey ? '已保存 API Key；留空则保持不变' : 'sk-...';
+  $('autoTranslate').checked = settings.autoTranslate;
+  $('targetLanguage').value = settings.targetLanguage;
+  $('translationDialog').showModal();
+}
+$('translationSettingsBtn').addEventListener('click', openTranslationSettings);
+function closeTranslationSettings() { $('translationDialog').close(); }
+$('closeTranslationDialog').addEventListener('click', closeTranslationSettings);
+$('cancelTranslationDialog').addEventListener('click', closeTranslationSettings);
+$('translationForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    const settings = await window.waApp.saveTranslationSettings({
+      apiKey: $('translationApiKey').value,
+      autoTranslate: $('autoTranslate').checked,
+      targetLanguage: $('targetLanguage').value
+    });
+    $('translationDialog').close();
+    alert('翻译设置已保存。' + (settings.hasApiKey ? ' API Key 已配置。' : ' 请填写 API Key 后才能翻译。'));
+  } catch (error) { alert(error.message); }
+});
 window.waApp.onAccountsUpdated(items => { accounts = items; render(); });
 window.waApp.onAccountLoading(data => {
   if (data.id !== activeId) return;
