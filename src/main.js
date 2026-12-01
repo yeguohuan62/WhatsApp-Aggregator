@@ -10,6 +10,7 @@ const IDLE_HIBERNATION_MS = 20 * 60 * 1000;
 const HIBERNATION_CHECK_MS = 60 * 1000;
 const accountLastUsed = new Map();
 const WA_URL = 'https://web.whatsapp.com/';
+const WA_ORIGIN = 'https://web.whatsapp.com';
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
 
 let managerWindow = null;
@@ -107,8 +108,19 @@ function createAccountView(account) {
   const partition = accountPartition(account.id);
   const ses = session.fromPartition(partition);
   ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
-  ses.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(['notifications', 'media', 'audioCapture', 'videoCapture'].includes(permission));
+  // Only WhatsApp Web may request notifications. Camera, microphone,
+  // media capture, geolocation, clipboard and all other permissions are denied.
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    let requestingOrigin = '';
+    try {
+      requestingOrigin = new URL(details?.requestingUrl || webContents.getURL()).origin;
+    } catch {}
+    callback(requestingOrigin === WA_ORIGIN && permission === 'notifications');
+  });
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    let origin = '';
+    try { origin = new URL(requestingOrigin || webContents?.getURL() || '').origin; } catch {}
+    return origin === WA_ORIGIN && permission === 'notifications';
   });
 
   const view = new WebContentsView({
@@ -122,9 +134,25 @@ function createAccountView(account) {
   });
 
   view.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://web.whatsapp.com/')) return { action: 'allow' };
-    shell.openExternal(url);
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' && parsed.origin === WA_ORIGIN) return { action: 'allow' };
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        shell.openExternal(parsed.href);
+      }
+    } catch {}
     return { action: 'deny' };
+  });
+  // Keep top-level navigation inside WhatsApp Web. External HTTP(S) links
+  // are opened in the system browser; non-web protocols are rejected.
+  view.webContents.on('will-navigate', (event, targetUrl) => {
+    let parsed;
+    try { parsed = new URL(targetUrl); } catch { event.preventDefault(); return; }
+    if (parsed.origin === WA_ORIGIN && parsed.protocol === 'https:') return;
+    event.preventDefault();
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      shell.openExternal(parsed.href);
+    }
   });
   view.webContents.on('page-title-updated', (event) => event.preventDefault());
   view.webContents.on('render-process-gone', (_event, details) => {
