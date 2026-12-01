@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "local.whatsapp.aggregator",
-    "productName": "WhatsApp Aggregator",
+    "productName": "WhatsApp 聚合多开",
     "directories": {
       "output": "dist"
     },
@@ -41,7 +41,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "WhatsApp Aggregator"
+      "shortcutName": "WhatsApp 聚合多开"
     },
     "allowMissingDependencies": false,
     "artifactName": "WhatsApp-Aggregator-Setup-${version}.${ext}",
