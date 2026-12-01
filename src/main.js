@@ -6,6 +6,9 @@ const MAX_ACCOUNTS = 20;
 // Keep only the six most recently used live WebContentsViews in memory.
 // Each account's persistent session partition remains on disk after a view is closed.
 const MAX_CACHED_VIEWS = 6;
+const IDLE_HIBERNATION_MS = 20 * 60 * 1000;
+const HIBERNATION_CHECK_MS = 60 * 1000;
+const accountLastUsed = new Map();
 const WA_URL = 'https://web.whatsapp.com/';
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
 
@@ -60,6 +63,7 @@ function disposeAccountView(id) {
     view.webContents.close();
   } catch {}
   accountViews.delete(id);
+  accountLastUsed.delete(id);
   if (activeAccountId === id) {
     activeView = null;
     activeAccountId = null;
@@ -75,6 +79,7 @@ function touchAccountView(id, view) {
   // Map insertion order is used as an LRU list: oldest entry first.
   accountViews.delete(id);
   accountViews.set(id, view);
+  accountLastUsed.set(id, Date.now());
 }
 function trimAccountViewCache() {
   while (accountViews.size > MAX_CACHED_VIEWS) {
@@ -86,6 +91,16 @@ function trimAccountViewCache() {
       continue;
     }
     disposeAccountView(oldestId);
+  }
+}
+function hibernateIdleViews() {
+  const now = Date.now();
+  for (const [id] of accountViews) {
+    if (id === activeAccountId) continue;
+    const lastUsed = accountLastUsed.get(id) || now;
+    if (now - lastUsed >= IDLE_HIBERNATION_MS) {
+      disposeAccountView(id);
+    }
   }
 }
 function createAccountView(account) {
@@ -271,6 +286,7 @@ ipcMain.handle('app:openData', () => shell.openPath(app.getPath('userData')));
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   createManager();
+  setInterval(hibernateIdleViews, HIBERNATION_CHECK_MS);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createManager();
   });
