@@ -138,7 +138,7 @@ $('accountDialog').addEventListener('close', () => {
 });
 $('accountForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const data = { id: editingId, name: $('accountName').value, group: $('accountGroup').value, note: $('accountNote').value };
+  const data = { id: editingId, name: $('accountName').value, note: $('accountNote').value };
   try {
     if (editingId) await window.waApp.updateAccount(data);
     else await window.waApp.addAccount(data);
