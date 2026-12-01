@@ -22,7 +22,7 @@
     <main class="workspace">
       <header class="topbar">
         <div class="account-heading"><div class="eyebrow">WHATSAPP WORKSPACE</div><h1 id="activeName">选择一个账号</h1></div>
-        <div class="top-actions"><span id="statusPill" class="status-pill">就绪</span><button id="editActiveBtn" class="tool-btn" disabled>编辑账号</button></div>
+        <div class="top-actions"><span id="statusPill" class="status-pill">就绪</span><button id="translationSettingsBtn" class="tool-btn">翻译设置</button><button id="editActiveBtn" class="tool-btn" disabled>编辑账号</button></div>
       </header>
       <section id="welcome" class="welcome">
         <div class="welcome-mark">W</div>
@@ -45,6 +45,6 @@
       <div class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">取消</button><button type="submit" class="primary">保存</button></div>
     </form>
   </dialog>
-  <script src="renderer.js"></script>
+  <dialog id="translationDialog">\n    <form id="translationForm" method="dialog">\n      <div class="dialog-head"><h3>智能翻译设置</h3><button type="button" id="closeTranslationDialog" class="icon-btn">×</button></div>\n      <label>OpenAI API Key<input id="translationApiKey" type="password" autocomplete="off" placeholder="sk-...（仅首次填写或更换时输入）"></label>\n      <label class="check-row"><input id="autoTranslate" type="checkbox" checked> 私聊消息自动翻译</label>\n      <label>翻译目标语言<select id="targetLanguage"><option value="Chinese (Simplified)">简体中文</option><option value="Chinese (Traditional)">繁体中文</option><option value="English">English</option><option value="Spanish">Español</option></select></label>\n      <p class="settings-hint">群组消息不添加翻译。私聊消息文本会发送到 OpenAI API 进行翻译；API Key 使用 Windows 安全存储加密保存在本机，不上传到 GitHub。</p>\n      <div class="dialog-actions"><button type="button" id="cancelTranslationDialog" class="secondary">取消</button><button type="submit" class="primary">保存设置</button></div>\n    </form>\n  </dialog>\n  <script src="renderer.js"></script>
 </body>
 </html>
