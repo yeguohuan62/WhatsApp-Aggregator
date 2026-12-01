@@ -15,7 +15,7 @@
       <div id="accountNav" class="account-nav"></div>
       <button id="addBtn" class="add-account">＋ 添加账号</button>
       <div class="side-bottom">
-        <div class="memory-card"><div class="memory-card-title"><span class="green-dot"></span> 智能性能管理</div><div class="memory-metrics"><span>热缓存 <b>6</b></span><span>闲置休眠 <b>20分钟</b></span></div><small>休眠仅释放网页视图，账号登录数据保留</small></div>
+        <div class="memory-card"><div class="memory-card-title"><span class="green-dot"></span> 账号运行状态</div><div class="memory-metrics"><span>账号上限 <b>20</b></span><span>自动休眠 <b>关闭</b></span></div><small>已打开的账号页面持续保留，切换账号不主动关闭页面</small></div>
         <button id="openDataBtn" class="side-link">⚙ 打开本地数据目录</button>
       </div>
     </aside>
@@ -23,9 +23,9 @@
       <section id="welcome" class="welcome">
         <div class="welcome-mark">W</div>
         <h2>所有账号，一个工作空间</h2>
-        <p>从左侧选择账号开始使用。每个账号拥有独立登录空间，常用页面会优先保留。</p>
+        <p>从左侧选择账号开始使用。每个账号拥有独立登录空间，已打开的页面会持续保留。</p>
         <button id="welcomeAddBtn" class="primary">＋ 添加第一个账号</button>
-        <div class="tips">最近使用的 6 个页面优先缓存；后台闲置 20 分钟后自动休眠，需要时可重新唤醒。</div>
+        <div class="tips">不启用自动休眠或页面缓存淘汰。账号页面会持续运行，直到你关闭程序或删除账号。</div>
       </section>
       <div id="webPlaceholder" class="web-placeholder" hidden><div class="spinner"></div><b>正在加载 WhatsApp Web…</b><span>首次打开可能需要一些时间</span></div>
       <div id="errorBox" class="error-box" hidden></div>
