@@ -287,7 +287,7 @@ ipcMain.handle('accounts:update', (_event, payload) => {
   if (!name) throw new Error('账号名称不能为空');
   if (items.some(x => x.id !== item.id && x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
   item.name = name;
-  item.group = String(payload.group || '未分组').trim() || '未分组';
+  // Preserve any legacy group metadata without exposing group management in the UI.
   item.note = String(payload.note || '').trim();
   writeAccounts(items);
   sendAccounts();
