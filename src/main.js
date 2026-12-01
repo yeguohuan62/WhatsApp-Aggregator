@@ -46,7 +46,7 @@ function sendAccounts() {
 }
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
-  return { x: 224, y: 76, width: Math.max(320, width - 224), height: Math.max(240, height - 76) };
+  return { x: 224, y: 0, width: Math.max(320, width - 224), height: Math.max(240, height) };
 }
 function detachActiveView() {
   if (!activeView || !managerWindow || managerWindow.isDestroyed()) return;
