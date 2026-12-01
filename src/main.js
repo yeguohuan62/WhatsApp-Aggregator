@@ -18,6 +18,8 @@ let activeView = null;
 let activeAccountId = null;
 let activeViewDetachedForDialog = false;
 const accountViews = new Map();
+// Dedicated account windows share the same persistent partition as the embedded account view.
+const accountWindows = new Map();
 
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -315,6 +317,75 @@ function showAccountView(account) {
   managerWindow.focus();
 }
 
+function openAccountWindow(account) {
+  const existing = accountWindows.get(account.id);
+  if (existing && !existing.isDestroyed()) {
+    if (existing.isMinimized()) existing.restore();
+    existing.focus();
+    return existing;
+  }
+
+  const partition = accountPartition(account.id);
+  const ses = session.fromPartition(partition);
+  ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    let origin = '';
+    try { origin = new URL(details?.requestingUrl || webContents.getURL()).origin; } catch {}
+    callback(origin === WA_ORIGIN && permission === 'notifications');
+  });
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    let origin = '';
+    try { origin = new URL(requestingOrigin || webContents?.getURL() || '').origin; } catch {}
+    return origin === WA_ORIGIN && permission === 'notifications';
+  });
+
+  const win = new BrowserWindow({
+    width: 1180,
+    height: 820,
+    minWidth: 760,
+    minHeight: 560,
+    title: `WhatsApp — ${account.name}`,
+    backgroundColor: '#111b21',
+    autoHideMenuBar: true,
+    webPreferences: {
+      partition,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      backgroundThrottling: true
+    }
+  });
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const target = new URL(url);
+      if (target.protocol === 'https:' && target.origin === WA_ORIGIN) return { action: 'allow' };
+      if (target.protocol === 'https:' || target.protocol === 'http:') shell.openExternal(target.href);
+    } catch {}
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    let target;
+    try { target = new URL(targetUrl); } catch { event.preventDefault(); return; }
+    if (target.protocol === 'https:' && target.origin === WA_ORIGIN) return;
+    event.preventDefault();
+    if (target.protocol === 'https:' || target.protocol === 'http:') shell.openExternal(target.href);
+  });
+  win.webContents.on('page-title-updated', event => event.preventDefault());
+  win.on('closed', () => {
+    if (accountWindows.get(account.id) === win) accountWindows.delete(account.id);
+  });
+
+  accountWindows.set(account.id, win);
+  win.loadURL(WA_URL).catch(error => {
+    if (!win.isDestroyed()) {
+      win.setTitle(`WhatsApp — ${account.name}（加载失败）`);
+      console.error(`独立账号窗口加载失败 [${account.id}]:`, error);
+    }
+  });
+  return win;
+}
+
 function createManager() {
   managerWindow = new BrowserWindow({
     width: 1320,
@@ -407,13 +478,16 @@ ipcMain.handle('accounts:delete', (_event, id) => {
   const items = readAccounts();
   if (!items.some(x => x.id === id)) return items;
   if (activeAccountId === id) detachActiveView();
+  const accountWindow = accountWindows.get(id);
+  if (accountWindow && !accountWindow.isDestroyed()) accountWindow.close();
+  accountWindows.delete(id);
   disposeAccountView(id);
   const next = items.filter(x => x.id !== id);
   writeAccounts(next);
   sendAccounts();
   return next;
 });
-ipcMain.handle('accounts:select', (_event, id) => {
+ipcMain.handle('accounts:open-window', (_event, id) => {\n  const account = readAccounts().find(x => x.id === id);\n  if (!account) throw new Error('找不到该账号');\n  openAccountWindow(account);\n  return true;\n});\nipcMain.handle('accounts:select', (_event, id) => {
   const account = readAccounts().find(x => x.id === id);
   if (!account) throw new Error('找不到该账号');
   showAccountView(account);
