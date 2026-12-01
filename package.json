@@ -47,7 +47,15 @@
     "artifactName": "WhatsApp-Aggregator-Setup-${version}.${ext}",
     "toolsets": {
       "nsis": "1.2.1"
-    }
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "yeguohuan62",
+        "repo": "WhatsApp-Aggregator",
+        "publishAutoUpdate": false
+      }
+    ]
   },
   "overrides": {
     "app-builder-lib": {
