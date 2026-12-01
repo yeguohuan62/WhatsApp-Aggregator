@@ -44,7 +44,10 @@
       "shortcutName": "WhatsApp Aggregator"
     },
     "allowMissingDependencies": false,
-    "artifactName": "WhatsApp-Aggregator-Setup-${version}.${ext}"
+    "artifactName": "WhatsApp-Aggregator-Setup-${version}.${ext}",
+    "toolsets": {
+      "nsis": "1.2.1"
+    }
   },
   "overrides": {
     "app-builder-lib": {
