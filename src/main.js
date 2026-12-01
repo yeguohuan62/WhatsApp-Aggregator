@@ -54,7 +54,7 @@ function listAccountBackups() {
   const dir = backupDirectory();
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir)
-    .filter(name => /^accounts-.*\\.json$/i.test(name))
+    .filter(name => /^accounts-.*\.json$/i.test(name))
     .map(name => {
       const fullPath = path.join(dir, name);
       return { fullPath, modified: fs.statSync(fullPath).mtimeMs };
@@ -83,6 +83,9 @@ function readAccounts() {
   try {
     return parseAccountsFile(filePath);
   } catch (error) {
+    if (error && error.code) {
+      throw new Error(`账号配置文件无法读取（${error.code}），原文件未被修改：${error.message}`);
+    }
     const corruptPath = `${filePath}.corrupt-${Date.now()}.json`;
     try {
       fs.renameSync(filePath, corruptPath);
@@ -270,6 +273,7 @@ function createAccountView(account) {
       managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
     }
   }).catch((error) => {
+    view.__waFailed = true;
     if (managerWindow && !managerWindow.isDestroyed()) {
       managerWindow.webContents.send('account:error', { id: account.id, message: error.message });
     }
