@@ -24,10 +24,10 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Generate and commit dependency lockfile
+      - name: Install dependencies and commit lockfile
         shell: pwsh
         run: |
-          npm install --package-lock-only --ignore-scripts
+          npm install
           if (git status --porcelain package-lock.json) {
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -35,9 +35,6 @@ jobs:
             git commit -m "Refresh locked dependencies"
             git push
           }
-
-      - name: Install locked dependencies
-        run: npm ci
 
       - name: Check JavaScript syntax
         run: npm run check
