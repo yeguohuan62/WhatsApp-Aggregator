@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -20,27 +20,15 @@ function readTranslationSettings() {
   try {
     const data = JSON.parse(fs.readFileSync(translationSettingsPath(), 'utf8'));
     return {
-      apiKeyEncrypted: data.apiKeyEncrypted || '',
       autoTranslate: data.autoTranslate !== false,
-      targetLanguage: data.targetLanguage || 'Chinese (Simplified)'
+      targetLanguage: data.targetLanguage || 'zh-CN'
     };
   } catch {
-    return { apiKeyEncrypted: '', autoTranslate: true, targetLanguage: 'Chinese (Simplified)' };
+    return { autoTranslate: true, targetLanguage: 'zh-CN' };
   }
 }
 function publicTranslationSettings() {
-  const settings = readTranslationSettings();
-  return {
-    hasApiKey: Boolean(settings.apiKeyEncrypted),
-    autoTranslate: settings.autoTranslate,
-    targetLanguage: settings.targetLanguage
-  };
-}
-function getTranslationApiKey() {
-  const encrypted = readTranslationSettings().apiKeyEncrypted;
-  if (!encrypted) return '';
-  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 安全存储不可用，无法安全读取 API Key');
-  return safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
+  return readTranslationSettings();
 }
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -233,29 +221,12 @@ function broadcastTranslationSettings() {
     if (!view.webContents.isDestroyed()) view.webContents.send('translation:settings', settings);
   }
 }
-function extractResponseText(data) {
-  if (typeof data.output_text === 'string') return data.output_text.trim();
-  const parts = [];
-  for (const item of data.output || []) {
-    for (const content of item.content || []) {
-      if (content.type === 'output_text' && content.text) parts.push(content.text);
-    }
-  }
-  return parts.join('\\n').trim();
-}
 ipcMain.handle('translation:get-settings', () => publicTranslationSettings());
 ipcMain.handle('translation:save-settings', (_event, payload) => {
-  const old = readTranslationSettings();
   const next = {
-    apiKeyEncrypted: old.apiKeyEncrypted,
     autoTranslate: payload?.autoTranslate !== false,
-    targetLanguage: String(payload?.targetLanguage || 'Chinese (Simplified)').slice(0, 40)
+    targetLanguage: String(payload?.targetLanguage || 'zh-CN').slice(0, 12)
   };
-  const apiKey = String(payload?.apiKey || '').trim();
-  if (apiKey) {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 安全存储不可用，无法安全保存 API Key');
-    next.apiKeyEncrypted = safeStorage.encryptString(apiKey).toString('base64');
-  }
   fs.writeFileSync(translationSettingsPath(), JSON.stringify(next, null, 2), 'utf8');
   broadcastTranslationSettings();
   return publicTranslationSettings();
@@ -266,24 +237,19 @@ ipcMain.handle('translation:translate', async (event, payload) => {
   const senderIsAccount = [...accountViews.values()].some(view => !view.webContents.isDestroyed() && view.webContents.id === event.sender.id);
   if (!senderIsAccount) throw new Error('无权执行此翻译请求');
   const settings = readTranslationSettings();
-  const apiKey = getTranslationApiKey();
-  if (!apiKey) throw new Error('请先在软件的翻译设置中填写 OpenAI API Key');
   const cacheKey = settings.targetLanguage + ':' + sourceText;
   if (translationCache.has(cacheKey)) return translationCache.get(cacheKey);
-  const response = await fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-    body: JSON.stringify({
-      model: 'gpt-6.2-sol',
-      instructions: 'Translate the user-provided chat message into ' + settings.targetLanguage + '. Preserve meaning, tone, names, emojis and line breaks. Return only the translation, with no explanation. If the text is already in the target language, return it unchanged.',
-      input: sourceText,
-      max_output_tokens: 700
-    })
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data?.error?.message || ('OpenAI API 请求失败：HTTP ' + response.status));
-  const translated = extractResponseText(data);
-  if (!translated) throw new Error('API 没有返回翻译结果');
+  const url = new URL('https://translate.googleapis.com/translate_a/single');
+  url.searchParams.set('client', 'gtx');
+  url.searchParams.set('sl', 'auto');
+  url.searchParams.set('tl', settings.targetLanguage);
+  url.searchParams.set('dt', 't');
+  url.searchParams.set('q', sourceText);
+  const response = await fetch(url.toString(), { headers: { 'User-Agent': 'Mozilla/5.0' } });
+  if (!response.ok) throw new Error('Google 翻译暂时不可用：HTTP ' + response.status);
+  const data = await response.json();
+  const translated = Array.isArray(data?.[0]) ? data[0].map(part => part?.[0] || '').join('').trim() : '';
+  if (!translated) throw new Error('Google 翻译没有返回结果，请稍后重试');
   translationCache.set(cacheKey, translated);
   if (translationCache.size > 500) translationCache.delete(translationCache.keys().next().value);
   return translated;
