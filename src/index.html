@@ -4,32 +4,32 @@
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self';">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WhatsApp 聚合多开 V2</title>
+  <title>WhatsApp 聚合多开 V6</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><div class="brand-icon">W</div><div><b>WhatsApp</b><small>聚合多开工作台 V2</small></div></div>
-      <div class="side-heading"><span>账号列表</span><span id="totalCount">0/20</span></div>
+      <div class="brand"><div class="brand-icon">W</div><div><b>WhatsApp</b><small>多账号智能工作台 · V6</small></div></div>
+      <div class="side-heading"><span>我的账号</span><span id="totalCount">0/20</span></div>
       <div id="accountNav" class="account-nav"></div>
       <button id="addBtn" class="add-account">＋ 添加账号</button>
       <div class="side-bottom">
-        <div class="memory-note"><span class="green-dot"></span> 已打开的账号会保留页面，切换更快</div>
+        <div class="memory-card"><div class="memory-card-title"><span class="green-dot"></span> 智能性能管理</div><div class="memory-metrics"><span>热缓存 <b>6</b></span><span>闲置休眠 <b>20分钟</b></span></div><small>休眠仅释放网页视图，账号登录数据保留</small></div>
         <button id="openDataBtn" class="side-link">⚙ 打开本地数据目录</button>
       </div>
     </aside>
     <main class="workspace">
       <header class="topbar">
-        <div class="account-heading"><div class="eyebrow">WHATSAPP WORKSPACE</div><h1 id="activeName">选择一个账号</h1></div>
+        <div class="account-heading"><div class="eyebrow">WHATSAPP WORKSPACE <span class="live-mark">● LOCAL</span></div><h1 id="activeName">选择一个账号</h1></div>
         <div class="top-actions"><span id="statusPill" class="status-pill">就绪</span><button id="editActiveBtn" class="tool-btn" disabled>编辑账号</button></div>
       </header>
       <section id="welcome" class="welcome">
         <div class="welcome-mark">W</div>
-        <h2>一个窗口，管理多个账号</h2>
-        <p>从左侧选择账号，即可在这里切换 WhatsApp。每个账号的登录状态独立保存。</p>
+        <h2>所有账号，一个工作空间</h2>
+        <p>从左侧选择账号开始使用。每个账号拥有独立登录空间，常用页面会优先保留。</p>
         <button id="welcomeAddBtn" class="primary">＋ 添加第一个账号</button>
-        <div class="tips">首次打开账号需要加载；再次切换到已打开的账号时会保留页面状态。</div>
+        <div class="tips">最近使用的 6 个页面优先缓存；后台闲置 20 分钟后自动休眠，需要时可重新唤醒。</div>
       </section>
       <div id="webPlaceholder" class="web-placeholder" hidden><div class="spinner"></div><b>正在加载 WhatsApp Web…</b><span>首次打开可能需要一些时间</span></div>
       <div id="errorBox" class="error-box" hidden></div>
