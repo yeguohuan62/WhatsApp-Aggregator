@@ -145,29 +145,6 @@ $('accountForm').addEventListener('submit', async (e) => {
   } catch (err) { alert(err.message); }
 });
 $('openDataBtn').addEventListener('click', () => window.waApp.openData());
-async function openTranslationSettings() {
-  await window.waApp.dialogOpen();
-  const settings = await window.waApp.getTranslationSettings();
-  $('autoTranslate').checked = settings.autoTranslate;
-  $('targetLanguage').value = settings.targetLanguage;
-  $('translationDialog').showModal();
-}
-$('translationSettingsBtn').addEventListener('click', openTranslationSettings);
-async function closeTranslationSettings() { $('translationDialog').close(); await window.waApp.dialogClose(); }
-$('closeTranslationDialog').addEventListener('click', closeTranslationSettings);
-$('cancelTranslationDialog').addEventListener('click', closeTranslationSettings);
-$('translationForm').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  try {
-    const settings = await window.waApp.saveTranslationSettings({
-      autoTranslate: $('autoTranslate').checked,
-      targetLanguage: $('targetLanguage').value
-    });
-    $('translationDialog').close();
-    await window.waApp.dialogClose();
-    alert('免费翻译设置已保存。');
-  } catch (error) { alert(error.message); }
-});
 window.waApp.onAccountsUpdated(items => { accounts = items; render(); });
 window.waApp.onAccountLoading(data => {
   if (data.id !== activeId) return;
