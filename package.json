@@ -7,11 +7,12 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis --publish never"
+    "dist": "electron-builder --win nsis --publish never",
+    "audit": "npm audit --audit-level=high"
   },
   "devDependencies": {
-    "electron": "^34.3.0",
-    "electron-builder": "^26.0.12"
+    "electron": "34.3.0",
+    "electron-builder": "26.0.12"
   },
   "build": {
     "appId": "local.whatsapp.aggregator",
