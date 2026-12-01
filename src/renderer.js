@@ -97,8 +97,6 @@ $('openDataBtn').addEventListener('click', () => window.waApp.openData());
 async function openTranslationSettings() {
   await window.waApp.dialogOpen();
   const settings = await window.waApp.getTranslationSettings();
-  $('translationApiKey').value = '';
-  $('translationApiKey').placeholder = settings.hasApiKey ? '已保存 API Key；留空则保持不变' : 'sk-...';
   $('autoTranslate').checked = settings.autoTranslate;
   $('targetLanguage').value = settings.targetLanguage;
   $('translationDialog').showModal();
@@ -111,13 +109,12 @@ $('translationForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   try {
     const settings = await window.waApp.saveTranslationSettings({
-      apiKey: $('translationApiKey').value,
       autoTranslate: $('autoTranslate').checked,
       targetLanguage: $('targetLanguage').value
     });
     $('translationDialog').close();
     await window.waApp.dialogClose();
-    alert('翻译设置已保存。' + (settings.hasApiKey ? ' API Key 已配置。' : ' 请填写 API Key 后才能翻译。'));
+    alert('免费翻译设置已保存。');
   } catch (error) { alert(error.message); }
 });
 window.waApp.onAccountsUpdated(items => { accounts = items; render(); });
