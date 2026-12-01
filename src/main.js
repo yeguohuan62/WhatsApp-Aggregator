@@ -1,17 +1,15 @@
-const { app, BrowserWindow, ipcMain, shell, session, Menu } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
 const MAX_ACCOUNTS = 20;
 const WA_URL = 'https://web.whatsapp.com/';
-let managerWindow = null;
-const accountWindows = new Map();
+const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
 
-function dataRoot() {
-  const dir = path.join(app.getPath('userData'), 'accounts');
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
-}
+let managerWindow = null;
+let activeView = null;
+let activeAccountId = null;
+
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
 }
@@ -32,14 +30,93 @@ function safeId(id) {
 function accountPartition(id) {
   return `persist:wa-${safeId(id)}`;
 }
+function sendAccounts() {
+  if (managerWindow && !managerWindow.isDestroyed()) {
+    managerWindow.webContents.send('accounts:updated', readAccounts());
+  }
+}
+function contentBounds() {
+  const { width, height } = managerWindow.getContentBounds();
+  return { x: 246, y: 76, width: Math.max(320, width - 246), height: Math.max(240, height - 76) };
+}
+function removeActiveView() {
+  if (!activeView) return;
+  try {
+    managerWindow.contentView.removeChildView(activeView);
+    activeView.webContents.close();
+  } catch {}
+  activeView = null;
+  activeAccountId = null;
+}
+function updateActiveViewBounds() {
+  if (activeView && managerWindow && !managerWindow.isDestroyed()) {
+    activeView.setBounds(contentBounds());
+  }
+}
+function showAccountView(account) {
+  if (!managerWindow || managerWindow.isDestroyed()) return;
+  if (activeAccountId === account.id && activeView) {
+    managerWindow.focus();
+    return;
+  }
+
+  // Keep only the currently selected account's renderer alive to limit RAM.
+  // Its persistent partition retains cookies and local storage after the view is closed.
+  removeActiveView();
+
+  const partition = accountPartition(account.id);
+  const ses = session.fromPartition(partition);
+  ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
+
+  ses.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(['notifications', 'media', 'audioCapture', 'videoCapture'].includes(permission));
+  });
+
+  const view = new WebContentsView({
+    webPreferences: {
+      partition,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  activeView = view;
+  activeAccountId = account.id;
+  managerWindow.contentView.addChildView(view);
+  view.setBounds(contentBounds());
+  view.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://web.whatsapp.com/')) {
+      return { action: 'allow' };
+    }
+    shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  view.webContents.on('page-title-updated', (event) => event.preventDefault());
+  view.webContents.on('render-process-gone', (_event, details) => {
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      managerWindow.webContents.send('account:error', {
+        id: account.id,
+        message: `WhatsApp 页面进程已退出（${details.reason}）。请重新选择该账号。`
+      });
+    }
+  });
+  managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
+  view.webContents.loadURL(WA_URL).catch((error) => {
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      managerWindow.webContents.send('account:error', { id: account.id, message: error.message });
+    }
+  });
+  managerWindow.focus();
+}
 
 function createManager() {
   managerWindow = new BrowserWindow({
-    width: 1120,
-    height: 760,
-    minWidth: 900,
-    minHeight: 620,
-    title: 'WhatsApp 聚合多开',
+    width: 1320,
+    height: 850,
+    minWidth: 980,
+    minHeight: 650,
+    title: 'WhatsApp 聚合多开 V2',
     backgroundColor: '#111b21',
     autoHideMenuBar: true,
     webPreferences: {
@@ -50,62 +127,12 @@ function createManager() {
     }
   });
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
-  managerWindow.on('closed', () => { managerWindow = null; });
-}
-
-function openAccountWindow(account) {
-  const id = safeId(account.id);
-  const existing = accountWindows.get(id);
-  if (existing && !existing.isDestroyed()) {
-    if (existing.isMinimized()) existing.restore();
-    existing.focus();
-    return;
-  }
-
-  const partition = accountPartition(id);
-  const ses = session.fromPartition(partition);
-  // Keep account storage isolated. Only ordinary WhatsApp Web navigation is loaded.
-  ses.setPermissionRequestHandler((webContents, permission, callback) => {
-    const allowed = ['notifications', 'media', ' microphone'];
-    callback(allowed.includes(permission));
+  managerWindow.on('resize', updateActiveViewBounds);
+  managerWindow.on('closed', () => {
+    activeView = null;
+    activeAccountId = null;
+    managerWindow = null;
   });
-
-  const win = new BrowserWindow({
-    width: 1120,
-    height: 820,
-    minWidth: 760,
-    minHeight: 560,
-    title: `WhatsApp · ${account.name}`,
-    backgroundColor: '#111b21',
-    autoHideMenuBar: true,
-    webPreferences: {
-      partition,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  });
-
-  accountWindows.set(id, win);
-  win.loadURL(WA_URL);
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://web.whatsapp.com/')) {
-      return { action: 'allow' };
-    }
-    shell.openExternal(url);
-    return { action: 'deny' };
-  });
-  win.on('page-title-updated', (event, title) => {
-    event.preventDefault();
-    win.setTitle(`WhatsApp · ${account.name}`);
-  });
-  win.on('closed', () => accountWindows.delete(id));
-}
-
-function sendAccounts() {
-  if (managerWindow && !managerWindow.isDestroyed()) {
-    managerWindow.webContents.send('accounts:updated', readAccounts());
-  }
 }
 
 ipcMain.handle('accounts:list', () => readAccounts());
@@ -117,8 +144,7 @@ ipcMain.handle('accounts:add', (_event, payload) => {
   const note = String(payload?.note || '').trim();
   if (!name) throw new Error('请输入账号名称');
   if (items.some(x => x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
-  const item = { id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note };
-  items.push(item);
+  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note });
   writeAccounts(items);
   sendAccounts();
   return items;
@@ -139,29 +165,18 @@ ipcMain.handle('accounts:update', (_event, payload) => {
 });
 ipcMain.handle('accounts:delete', (_event, id) => {
   const items = readAccounts();
-  const item = items.find(x => x.id === id);
-  if (!item) return items;
-  const win = accountWindows.get(safeId(id));
-  if (win && !win.isDestroyed()) win.close();
+  if (!items.some(x => x.id === id)) return items;
+  if (activeAccountId === id) removeActiveView();
   const next = items.filter(x => x.id !== id);
   writeAccounts(next);
-  // Deliberately do not delete session files automatically; this avoids accidental loss.
   sendAccounts();
   return next;
 });
-ipcMain.handle('accounts:open', (_event, id) => {
-  const item = readAccounts().find(x => x.id === id);
-  if (!item) throw new Error('找不到该账号');
-  openAccountWindow(item);
+ipcMain.handle('accounts:select', (_event, id) => {
+  const account = readAccounts().find(x => x.id === id);
+  if (!account) throw new Error('找不到该账号');
+  showAccountView(account);
   return true;
-});
-ipcMain.handle('accounts:openMany', async (_event, ids) => {
-  const items = readAccounts().filter(x => ids.includes(x.id));
-  for (let i = 0; i < items.length; i++) {
-    openAccountWindow(items[i]);
-    if (i < items.length - 1) await new Promise(r => setTimeout(r, 1800));
-  }
-  return items.length;
 });
 ipcMain.handle('app:openData', () => shell.openPath(app.getPath('userData')));
 
