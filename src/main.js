@@ -9,6 +9,7 @@ const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 let managerWindow = null;
 let activeView = null;
 let activeAccountId = null;
+let activeViewDetachedForDialog = false;
 
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -47,6 +48,7 @@ function removeActiveView() {
   } catch {}
   activeView = null;
   activeAccountId = null;
+  activeViewDetachedForDialog = false;
 }
 function updateActiveViewBounds() {
   if (activeView && managerWindow && !managerWindow.isDestroyed()) {
@@ -134,6 +136,22 @@ function createManager() {
     managerWindow = null;
   });
 }
+
+ipcMain.handle('ui:dialog-open', () => {
+  if (activeView && managerWindow && !managerWindow.isDestroyed() && !activeViewDetachedForDialog) {
+    managerWindow.contentView.removeChildView(activeView);
+    activeViewDetachedForDialog = true;
+  }
+  return true;
+});
+ipcMain.handle('ui:dialog-close', () => {
+  if (activeView && managerWindow && !managerWindow.isDestroyed() && activeViewDetachedForDialog) {
+    managerWindow.contentView.addChildView(activeView);
+    updateActiveViewBounds();
+    activeViewDetachedForDialog = false;
+  }
+  return true;
+});
 
 ipcMain.handle('accounts:list', () => readAccounts());
 ipcMain.handle('accounts:add', (_event, payload) => {
