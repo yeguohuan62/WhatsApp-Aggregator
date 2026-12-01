@@ -193,7 +193,7 @@ function createAccountView(account) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: true,
+      backgroundThrottling: false,
     }
   });
 
@@ -262,8 +262,7 @@ function showAccountView(account) {
   }
   if (activeAccountId === account.id && activeView) disposeAccountView(account.id);
 
-  // Detach the previous view without closing it. Chromium automatically
-  // throttles background rendering/timers for detached account views.
+  // Detach the previous view without closing it. The page and its timers remain active.
   detachActiveView();
 
   let view = accountViews.get(account.id);
@@ -321,7 +320,7 @@ function openAccountWindow(account) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      backgroundThrottling: true
+      backgroundThrottling: false
     }
   });
 
