@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('waApp', {
   listAccounts: () => ipcRenderer.invoke('accounts:list'),
+  reorderAccounts: (ids) => ipcRenderer.invoke('accounts:reorder', ids),
   addAccount: (data) => ipcRenderer.invoke('accounts:add', data),
   updateAccount: (data) => ipcRenderer.invoke('accounts:update', data),
   deleteAccount: (id) => ipcRenderer.invoke('accounts:delete', id),
