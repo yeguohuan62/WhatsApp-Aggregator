@@ -71,3 +71,12 @@ input:focus{border-color:#46bd83;box-shadow:0 0 0 3px #35c98220}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 [hidden]{display:none!important}
 @media(max-width:760px){.sidebar{width:196px;flex-basis:196px;padding:14px 10px 10px}.topbar{padding:0 14px}.welcome h2{font-size:18px}}
+
+/* Compact workspace: no top header; WhatsApp view fills the area beside the sidebar. */
+.topbar{display:none!important}
+.welcome,.web-placeholder{top:0!important}
+.workspace{background:#101216}
+.context-menu{position:fixed;z-index:10000;min-width:150px;padding:5px;background:rgba(31,35,42,.97);border:1px solid #3b424c;border-radius:10px;box-shadow:0 12px 32px #0009;backdrop-filter:blur(16px)}
+.context-menu[hidden]{display:none!important}
+.context-menu button{display:block;width:100%;border:0;border-radius:6px;padding:9px 12px;text-align:left;background:transparent;color:#edf0f4;font-size:12px;cursor:pointer}
+.context-menu button:hover{background:#244b37;color:#9cf0bd}
