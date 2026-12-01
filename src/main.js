@@ -1,4 +1,4 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -11,7 +11,37 @@ let activeView = null;
 let activeAccountId = null;
 let activeViewDetachedForDialog = false;
 const accountViews = new Map();
+const translationCache = new Map();
 
+function translationSettingsPath() {
+  return path.join(app.getPath('userData'), 'translation-settings.json');
+}
+function readTranslationSettings() {
+  try {
+    const data = JSON.parse(fs.readFileSync(translationSettingsPath(), 'utf8'));
+    return {
+      apiKeyEncrypted: data.apiKeyEncrypted || '',
+      autoTranslate: data.autoTranslate !== false,
+      targetLanguage: data.targetLanguage || 'Chinese (Simplified)'
+    };
+  } catch {
+    return { apiKeyEncrypted: '', autoTranslate: true, targetLanguage: 'Chinese (Simplified)' };
+  }
+}
+function publicTranslationSettings() {
+  const settings = readTranslationSettings();
+  return {
+    hasApiKey: Boolean(settings.apiKeyEncrypted),
+    autoTranslate: settings.autoTranslate,
+    targetLanguage: settings.targetLanguage
+  };
+}
+function getTranslationApiKey() {
+  const encrypted = readTranslationSettings().apiKeyEncrypted;
+  if (!encrypted) return '';
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 安全存储不可用，无法安全读取 API Key');
+  return safeStorage.decryptString(Buffer.from(encrypted, 'base64'));
+}
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
 }
@@ -91,6 +121,7 @@ function createAccountView(account) {
     return { action: 'deny' };
   });
   view.webContents.on('page-title-updated', (event) => event.preventDefault());
+  view.webContents.on('dom-ready', () => injectTranslationAgent(view));
   view.webContents.on('render-process-gone', (_event, details) => {
     if (managerWindow && !managerWindow.isDestroyed()) {
       managerWindow.webContents.send('account:error', {
@@ -111,6 +142,146 @@ function createAccountView(account) {
   });
   return view;
 }
+function translationAgentSource() {
+  return `(() => {
+    if (window.__waTranslateAgentInstalled) return;
+    window.__waTranslateAgentInstalled = true;
+    let settings = { autoTranslate: true, targetLanguage: 'Chinese (Simplified)' };
+    const style = document.createElement('style');
+    style.textContent = '.wa-translation-box{margin:4px 0 2px;padding:5px 8px;border-left:2px solid #20c46b;background:rgba(32,196,107,.08);border-radius:5px;color:#d7f7e5;font-size:12px;line-height:1.5;white-space:pre-wrap;max-width:100%;overflow-wrap:anywhere}.wa-translation-label{font-size:10px;color:#20c46b;margin-bottom:2px}.wa-translation-button{border:0;background:transparent;color:#20c46b;font-size:10px;cursor:pointer;padding:2px 0}.wa-translation-error{color:#ffb5a8;font-size:10px}';
+    (document.head || document.documentElement).appendChild(style);
+    const groupWords = /participants?|participantes?|成员|位成员|群组|群聊|group info|informaci[oó]n del grupo/i;
+    function activeChatIsGroup() {
+      const header = document.querySelector('#main header');
+      if (!header) return true;
+      const headerText = (header.innerText || '') + ' ' + [...header.querySelectorAll('[aria-label],[title],[data-icon]')].map(n => [n.getAttribute('aria-label'),n.getAttribute('title'),n.getAttribute('data-icon')].join(' ')).join(' ');
+      if (groupWords.test(headerText)) return true;
+      const groupIcon = header.querySelector('[data-icon*="group"],[data-testid*="group"]');
+      if (groupIcon) return true;
+      return false;
+    }
+    function messageText(node) {
+      const parts = [...node.querySelectorAll('[data-testid="selectable-text"],.selectable-text')];
+      const text = (parts.length ? parts.map(n => n.innerText || n.textContent || '').join(' ') : '').trim();
+      return text.slice(0, 3000);
+    }
+    async function translateNode(node, box, text) {
+      if (box.dataset.busy === '1' || box.dataset.done === '1') return;
+      box.dataset.busy = '1';
+      box.innerHTML = '<span class="wa-translation-label">正在翻译…</span>';
+      try {
+        const result = await window.waTranslate.translate(text);
+        box.innerHTML = '<div class="wa-translation-label">中文翻译</div><div></div>';
+        box.lastElementChild.textContent = result;
+        box.dataset.done = '1';
+      } catch (err) {
+        box.innerHTML = '';
+        const error = document.createElement('span');
+        error.className = 'wa-translation-error';
+        error.textContent = err.message || '翻译失败';
+        box.appendChild(error);
+      } finally { box.dataset.busy = '0'; }
+    }
+    function processMessages() {
+      if (activeChatIsGroup()) return;
+      const nodes = document.querySelectorAll('#main .message-in, #main .message-out');
+      for (const node of nodes) {
+        if (node.dataset.waTranslationReady === '1') continue;
+        const text = messageText(node);
+        if (!text || text.length < 2) continue;
+        node.dataset.waTranslationReady = '1';
+        const box = document.createElement('div');
+        box.className = 'wa-translation-box';
+        const button = document.createElement('button');
+        button.className = 'wa-translation-button';
+        button.textContent = '翻译';
+        button.addEventListener('click', () => translateNode(node, box, text));
+        box.appendChild(button);
+        node.appendChild(box);
+        if (settings.autoTranslate) translateNode(node, box, text);
+      }
+    }
+    window.addEventListener('wa-translation-settings', event => {
+      settings = { ...settings, ...(event.detail || {}) };
+      if (settings.autoTranslate) processMessages();
+    });
+    const observer = new MutationObserver(() => {
+      clearTimeout(window.__waTranslateTimer);
+      window.__waTranslateTimer = setTimeout(processMessages, 500);
+    });
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    setInterval(processMessages, 2500);
+    window.__waTranslateRefresh = processMessages;
+    processMessages();
+  })();`;
+}
+function injectTranslationAgent(view) {
+  if (!view || view.webContents.isDestroyed()) return;
+  view.webContents.executeJavaScript(translationAgentSource()).catch(() => {});
+  view.webContents.send('translation:settings', publicTranslationSettings());
+}
+function broadcastTranslationSettings() {
+  const settings = publicTranslationSettings();
+  for (const view of accountViews.values()) {
+    if (!view.webContents.isDestroyed()) view.webContents.send('translation:settings', settings);
+  }
+}
+function extractResponseText(data) {
+  if (typeof data.output_text === 'string') return data.output_text.trim();
+  const parts = [];
+  for (const item of data.output || []) {
+    for (const content of item.content || []) {
+      if (content.type === 'output_text' && content.text) parts.push(content.text);
+    }
+  }
+  return parts.join('\\n').trim();
+}
+ipcMain.handle('translation:get-settings', () => publicTranslationSettings());
+ipcMain.handle('translation:save-settings', (_event, payload) => {
+  const old = readTranslationSettings();
+  const next = {
+    apiKeyEncrypted: old.apiKeyEncrypted,
+    autoTranslate: payload?.autoTranslate !== false,
+    targetLanguage: String(payload?.targetLanguage || 'Chinese (Simplified)').slice(0, 40)
+  };
+  const apiKey = String(payload?.apiKey || '').trim();
+  if (apiKey) {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('Windows 安全存储不可用，无法安全保存 API Key');
+    next.apiKeyEncrypted = safeStorage.encryptString(apiKey).toString('base64');
+  }
+  fs.writeFileSync(translationSettingsPath(), JSON.stringify(next, null, 2), 'utf8');
+  broadcastTranslationSettings();
+  return publicTranslationSettings();
+});
+ipcMain.handle('translation:translate', async (event, payload) => {
+  const sourceText = String(payload?.text || '').trim();
+  if (!sourceText || sourceText.length > 3000) throw new Error('消息为空或超过 3000 个字符');
+  const senderIsAccount = [...accountViews.values()].some(view => !view.webContents.isDestroyed() && view.webContents.id === event.sender.id);
+  if (!senderIsAccount) throw new Error('无权执行此翻译请求');
+  const settings = readTranslationSettings();
+  const apiKey = getTranslationApiKey();
+  if (!apiKey) throw new Error('请先在软件的翻译设置中填写 OpenAI API Key');
+  const cacheKey = settings.targetLanguage + ':' + sourceText;
+  if (translationCache.has(cacheKey)) return translationCache.get(cacheKey);
+  const response = await fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+    body: JSON.stringify({
+      model: 'gpt-6.2-sol',
+      instructions: 'Translate the user-provided chat message into ' + settings.targetLanguage + '. Preserve meaning, tone, names, emojis and line breaks. Return only the translation, with no explanation. If the text is already in the target language, return it unchanged.',
+      input: sourceText,
+      max_output_tokens: 700
+    })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error?.message || ('OpenAI API 请求失败：HTTP ' + response.status));
+  const translated = extractResponseText(data);
+  if (!translated) throw new Error('API 没有返回翻译结果');
+  translationCache.set(cacheKey, translated);
+  if (translationCache.size > 500) translationCache.delete(translationCache.keys().next().value);
+  return translated;
+});
+
 function showAccountView(account) {
   if (!managerWindow || managerWindow.isDestroyed()) return;
   if (activeAccountId === account.id && activeView) {
