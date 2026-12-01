@@ -22,7 +22,7 @@
     <main class="workspace">
       <header class="topbar">
         <div class="account-heading"><div class="eyebrow">WHATSAPP WORKSPACE</div><h1 id="activeName">选择一个账号</h1></div>
-        <div class="top-actions"><span id="statusPill" class="status-pill">就绪</span><button id="translationSettingsBtn" class="tool-btn">翻译设置</button><button id="editActiveBtn" class="tool-btn" disabled>编辑账号</button></div>
+        <div class="top-actions"><span id="statusPill" class="status-pill">就绪</span><button id="editActiveBtn" class="tool-btn" disabled>编辑账号</button></div>
       </header>
       <section id="welcome" class="welcome">
         <div class="welcome-mark">W</div>
@@ -43,15 +43,6 @@
       <label>分组<input id="accountGroup" maxlength="30" placeholder="例如：工作号 / 客户号" value="未分组"></label>
       <label>备注<input id="accountNote" maxlength="100" placeholder="可选，例如：客户服务"></label>
       <div class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">取消</button><button type="submit" class="primary">保存</button></div>
-    </form>
-  </dialog>
-  <dialog id="translationDialog">
-    <form id="translationForm" method="dialog">
-      <div class="dialog-head"><h3>智能翻译设置</h3><button type="button" id="closeTranslationDialog" class="icon-btn">×</button></div>
-      <label class="check-row"><input id="autoTranslate" type="checkbox" checked> 私聊消息自动翻译</label>
-      <label>翻译目标语言<select id="targetLanguage"><option value="Chinese (Simplified)">简体中文</option><option value="Chinese (Traditional)">繁体中文</option><option value="English">English</option><option value="Spanish">Español</option></select></label>
-      <p class="settings-hint">群组消息不添加翻译。私聊消息将通过 Google 翻译网页接口翻译，无需 API Key。该免费网页接口非正式 API，可能受限流或服务调整影响。</p>
-      <div class="dialog-actions"><button type="button" id="cancelTranslationDialog" class="secondary">取消</button><button type="submit" class="primary">保存设置</button></div>
     </form>
   </dialog>
   <script src="renderer.js"></script>
