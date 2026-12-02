@@ -1,7 +1,7 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl } = require('./security');
+const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount } = require('./security');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -141,7 +141,14 @@ function openSafeExternal(rawUrl) {
   shell.openExternal(new URL(rawUrl).href).catch(error => console.warn('无法安全打开外部链接：', error.message));
   return true;
 }
-function installNavigationGuards(webContents) {
+function sendUnreadState(id, count) {
+  if (!managerWindow || managerWindow.isDestroyed() || managerWindow.webContents.isDestroyed()) return;
+  managerWindow.webContents.send('account:unread', { id, count, unread: count > 0 });
+}
+function clearUnreadState(id) {
+  sendUnreadState(id, 0);
+}
+function installNavigationGuards(webContents, accountId) {
   webContents.setWindowOpenHandler(({ url }) => {
     try {
       const target = new URL(url);
@@ -159,7 +166,11 @@ function installNavigationGuards(webContents) {
   };
   webContents.on('will-navigate', guardNavigation);
   webContents.on('will-redirect', guardNavigation);
-  webContents.on('page-title-updated', event => event.preventDefault());
+  webContents.on('page-title-updated', (event, title) => {
+    event.preventDefault();
+    const unreadCount = parseWhatsAppUnreadCount(title);
+    sendUnreadState(accountId, unreadCount);
+  });
 }
 function configureWhatsAppSession(ses) {
   ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
@@ -258,7 +269,7 @@ function createAccountView(account) {
   });
 
   view.__waFailed = false;
-  installNavigationGuards(view.webContents);
+  installNavigationGuards(view.webContents, account.id);
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     view.__waFailed = true;
@@ -294,6 +305,7 @@ function createAccountView(account) {
   return view;
 }
 function showAccountView(account) {
+  clearUnreadState(account.id);
   if (!managerWindow || managerWindow.isDestroyed()) return;
   if (activeAccountId === account.id && activeView && !activeView.__waFailed && !activeView.webContents.isCrashed()) {
     managerWindow.focus();
@@ -325,6 +337,7 @@ function showAccountView(account) {
 }
 
 function openAccountWindow(account) {
+  clearUnreadState(account.id);
   const existing = accountWindows.get(account.id);
   if (existing && !existing.isDestroyed()) {
     if (existing.isMinimized()) existing.restore();
@@ -356,7 +369,7 @@ function openAccountWindow(account) {
     }
   });
 
-  installNavigationGuards(win.webContents);
+  installNavigationGuards(win.webContents, account.id);
   win.on('closed', () => {
     if (accountWindows.get(account.id) === win) accountWindows.delete(account.id);
   });
