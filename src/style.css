@@ -277,3 +277,24 @@ html[data-theme="light"] .brand-copy .brand-contact{color:#238653}
 .context-menu .danger-action:hover{background:#4a2525;color:#ffd0ca}
 html[data-theme="light"] .context-menu .danger-action{color:#b43c32}
 html[data-theme="light"] .context-menu .danger-action:hover{background:#ffebe8;color:#a62e27}
+
+
+/* Per-account unread message indicator */
+.nav-unread-dot{
+  width:9px;
+  height:9px;
+  flex:0 0 9px;
+  margin:0 2px 0 0;
+  border-radius:50%;
+  background:#ff4d5e;
+  box-shadow:0 0 0 3px rgba(255,77,94,.13),0 0 10px rgba(255,77,94,.38);
+  animation:unread-dot-pulse 1.8s ease-in-out infinite;
+}
+@keyframes unread-dot-pulse{
+  0%,100%{box-shadow:0 0 0 3px rgba(255,77,94,.13),0 0 8px rgba(255,77,94,.28)}
+  50%{box-shadow:0 0 0 5px rgba(255,77,94,.08),0 0 13px rgba(255,77,94,.42)}
+}
+html[data-theme="light"] .nav-unread-dot{
+  background:#e5394d;
+  box-shadow:0 0 0 3px rgba(229,57,77,.10),0 0 8px rgba(229,57,77,.25);
+}
