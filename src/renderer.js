@@ -28,7 +28,7 @@ function render() {
       const menu = $('accountContextMenu');
       menu.dataset.accountId = btn.dataset.id;
       menu.hidden = false;
-      const width = 174, height = 78;
+      const width = 190, height = 126;
       menu.style.left = Math.min(event.clientX, window.innerWidth - width - 8) + 'px';
       menu.style.top = Math.min(event.clientY, window.innerHeight - height - 8) + 'px';
     });
