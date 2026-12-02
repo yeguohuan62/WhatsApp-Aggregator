@@ -272,3 +272,8 @@ html[data-theme="light"] .memory-card{background:linear-gradient(145deg,#e8f6ec,
   letter-spacing:.25px;
 }
 html[data-theme="light"] .brand-copy .brand-contact{color:#238653}
+
+.context-menu .danger-action{color:#ff9b91}
+.context-menu .danger-action:hover{background:#4a2525;color:#ffd0ca}
+html[data-theme="light"] .context-menu .danger-action{color:#b43c32}
+html[data-theme="light"] .context-menu .danger-action:hover{background:#ffebe8;color:#a62e27}
