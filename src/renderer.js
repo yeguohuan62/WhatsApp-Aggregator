@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 let accounts = [];
 let activeId = null;
+const unreadAccounts = new Set();
 let editingId = null;
 let draggedAccountId = null;
 let dragJustEnded = false;
@@ -15,6 +16,7 @@ function render() {
     <button class="nav-item ${activeId === a.id ? 'active' : ''}" data-id="${esc(a.id)}" draggable="true" title="拖动以调整顺序">\n      <span class="drag-handle" aria-hidden="true">⠿</span>
       <span class="nav-avatar">W</span>
       <span class="nav-label"><b>${esc(a.name)}</b><small>${esc(a.note || '独立 WhatsApp 会话')}</small></span>
+      ${unreadAccounts.has(a.id) ? '<span class="nav-unread-dot" title="有未读消息" aria-label="有未读消息"></span>' : ''}
       <span class="nav-meta">${String(i + 1).padStart(2, '0')}</span>
       ${activeId === a.id ? '<span class="nav-state">当前</span>' : ''}
     </button>`).join('');
@@ -125,6 +127,7 @@ $('contextEdit').addEventListener('click', () => {
 window.addEventListener('blur', () => { $('accountContextMenu').hidden = true; });
 async function selectAccount(id) {
   try {
+    unreadAccounts.delete(id);
     activeId = id;
     render();
     $('welcome').hidden = true;
@@ -192,6 +195,12 @@ window.waApp.onAccountLoading(data => {
   if (data.id !== activeId) return;
   $('webPlaceholder').hidden = true;
   setStatus('WhatsApp 已打开');
+});
+window.waApp.onAccountUnread(data => {
+  if (!data?.id) return;
+  if (data.unread && data.id !== activeId) unreadAccounts.add(data.id);
+  else unreadAccounts.delete(data.id);
+  render();
 });
 window.waApp.onAccountError(data => {
   if (data.id !== activeId) return;
