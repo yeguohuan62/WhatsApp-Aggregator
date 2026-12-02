@@ -1,7 +1,6 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { fileURLToPath } = require('node:url');
 const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl } = require('./security');
 
 const MAX_ACCOUNTS = 20;
@@ -184,7 +183,7 @@ async function clearAccountSession(id) {
   if (view) {
     try {
       if (managerWindow && !managerWindow.isDestroyed()) managerWindow.contentView.removeChildView(view);
-      view.webContents.close();
+      if (!view.webContents.isDestroyed()) view.webContents.destroy();
     } catch {}
     accountViews.delete(id);
   }
