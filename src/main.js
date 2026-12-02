@@ -2,7 +2,7 @@ const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = r
 const path = require('node:path');
 const fs = require('node:fs');
 const { fileURLToPath } = require('node:url');
-const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl } = require('./security');
+const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl } = require('./security');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -133,12 +133,9 @@ function assertTrustedManager(event) {
   if (!managerWindow || managerWindow.isDestroyed() || event.sender !== managerWindow.webContents) {
     throw new Error('拒绝来自非管理窗口的 IPC 请求');
   }
-  try {
-    const parsed = new URL(event.senderFrame?.url || '');
-    if (parsed.protocol !== 'file:' || path.resolve(fileURLToPath(parsed)) !== path.resolve(path.join(__dirname, 'index.html'))) {
-      throw new Error('IPC 来源页面不受信任');
-    }
-  } catch { throw new Error('IPC 来源页面不受信任'); }
+  if (!isTrustedManagerUrl(event.senderFrame?.url || '', path.join(__dirname, 'index.html'))) {
+    throw new Error('IPC 来源页面不受信任');
+  }
 }
 function openSafeExternal(rawUrl) {
   if (!isAllowedExternalUrl(rawUrl)) return false;
