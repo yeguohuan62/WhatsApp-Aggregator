@@ -21,10 +21,10 @@ function isAllowedPermission(origin, permission, mediaTypes) {
 function parseWhatsAppUnreadCount(title) {
   const value = String(title || '').trim();
   const patterns = [
-    /^\\((\\d+)\\)\\s*WhatsApp/i,
-    /WhatsApp\\s*\\((\\d+)\\)/i,
-    /^(\\d+)\\s+unread\\b/i,
-    /(\\d+)\\s+unread\\s+messages?\\b/i
+    /^\((\d+)\)\s*WhatsApp/i,
+    /WhatsApp\s*\((\d+)\)/i,
+    /^(\d+)\s+unread\b/i,
+    /(\d+)\s+unread\s+messages?\b/i
   ];
   for (const pattern of patterns) {
     const match = value.match(pattern);
