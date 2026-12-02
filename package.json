@@ -9,7 +9,8 @@
     "start": "electron .",
     "dist": "electron-builder --win nsis --publish never",
     "audit": "npm audit --audit-level=moderate",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js"
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/security.js",
+    "test": "node --test"
   },
   "devDependencies": {
     "electron": "45.5.0",
