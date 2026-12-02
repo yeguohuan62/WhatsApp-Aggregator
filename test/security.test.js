@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl } = require('../src/security');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl } = require('../src/security');
 test('account IDs reject path tricks, invalid characters and overlong IDs', () => {
   assert.equal(isValidAccountId('1733000000000_ab12cd'), true);
   assert.equal(isValidAccountId('work-account_2'), true);
@@ -26,4 +28,14 @@ test('external navigation only allows public HTTPS URLs', () => {
   for (const url of ['http://example.com', 'javascript:alert(1)', 'file:///C:/Windows/win.ini',
     'https://localhost', 'https://127.0.0.1', 'https://192.168.1.10',
     'https://user:pass@example.com', 'https://example.com:8443']) assert.equal(isAllowedExternalUrl(url), false, url);
+});
+
+test('IPC accepts only the exact local manager document', () => {
+  const expected = path.join(__dirname, '..', 'src', 'index.html');
+  const trusted = pathToFileURL(expected).href;
+  assert.equal(isTrustedManagerUrl(trusted, expected), true);
+  assert.equal(isTrustedManagerUrl('https://web.whatsapp.com/', expected), false);
+  assert.equal(isTrustedManagerUrl('file:///C:/other/index.html', expected), false);
+  assert.equal(isTrustedManagerUrl(trusted + '?untrusted=1', expected), false);
+  assert.equal(isTrustedManagerUrl('javascript:alert(1)', expected), false);
 });
