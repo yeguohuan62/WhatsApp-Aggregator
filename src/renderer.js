@@ -13,8 +13,9 @@ function render() {
   $('totalCount').textContent = `${accounts.length}/20`;
   $('accountNav').innerHTML = accounts.map((a, i) => `
     <button class="nav-item ${activeId === a.id ? 'active' : ''}" data-id="${esc(a.id)}" draggable="true" title="拖动以调整顺序">\n      <span class="drag-handle" aria-hidden="true">⠿</span>
-      <span class="nav-dot">W</span>
-      <span class="nav-label"><b>${esc(a.name)}</b></span>
+      <span class="nav-avatar">W</span>
+      <span class="nav-label"><b>${esc(a.name)}</b><small>${esc(a.note || '独立 WhatsApp 会话')}</small></span>
+      <span class="nav-meta">${String(i + 1).padStart(2, '0')}</span>
       ${activeId === a.id ? '<span class="nav-state">当前</span>' : ''}
     </button>`).join('');
   $('accountNav').querySelectorAll('[data-id]').forEach(btn => {
