@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl } = require('../src/security');
+const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount } = require('../src/security');
 test('account IDs reject path tricks, invalid characters and overlong IDs', () => {
   assert.equal(isValidAccountId('1733000000000_ab12cd'), true);
   assert.equal(isValidAccountId('work-account_2'), true);
@@ -38,4 +38,14 @@ test('IPC accepts only the exact local manager document', () => {
   assert.equal(isTrustedManagerUrl('file:///C:/other/index.html', expected), false);
   assert.equal(isTrustedManagerUrl(trusted + '?untrusted=1', expected), false);
   assert.equal(isTrustedManagerUrl('javascript:alert(1)', expected), false);
+});
+
+test('WhatsApp title unread counters are detected without false positives', () => {
+  assert.equal(parseWhatsAppUnreadCount('(3) WhatsApp'), 3);
+  assert.equal(parseWhatsAppUnreadCount('WhatsApp (12)'), 12);
+  assert.equal(parseWhatsAppUnreadCount('2 unread messages'), 2);
+  assert.equal(parseWhatsAppUnreadCount('WhatsApp'), 0);
+  assert.equal(parseWhatsAppUnreadCount('WhatsApp Web'), 0);
+  assert.equal(parseWhatsAppUnreadCount('(0) WhatsApp'), 0);
+  assert.equal(parseWhatsAppUnreadCount(''), 0);
 });
