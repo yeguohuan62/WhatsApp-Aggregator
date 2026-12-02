@@ -18,6 +18,23 @@ function isAllowedPermission(origin, permission, mediaTypes) {
   }
   return false;
 }
+function parseWhatsAppUnreadCount(title) {
+  const value = String(title || '').trim();
+  const patterns = [
+    /^\\((\\d+)\\)\\s*WhatsApp/i,
+    /WhatsApp\\s*\\((\\d+)\\)/i,
+    /^(\\d+)\\s+unread\\b/i,
+    /(\\d+)\\s+unread\\s+messages?\\b/i
+  ];
+  for (const pattern of patterns) {
+    const match = value.match(pattern);
+    if (match) {
+      const count = Number(match[1]);
+      return Number.isSafeInteger(count) && count > 0 ? count : 0;
+    }
+  }
+  return 0;
+}
 function isTrustedManagerUrl(frameUrl, expectedFilePath) {
   try {
     const url = new URL(frameUrl);
@@ -40,4 +57,4 @@ function isAllowedExternalUrl(rawUrl) {
     return !isPrivateOrLocalHost(url.hostname);
   } catch { return false; }
 }
-module.exports = { WA_ORIGIN, isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl };
+module.exports = { WA_ORIGIN, isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount };
