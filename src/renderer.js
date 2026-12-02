@@ -99,6 +99,23 @@ $('contextOpenWindow').addEventListener('click', async () => {
     alert(error.message || '无法打开独立账号窗口');
   }
 });
+$('contextClearSession').addEventListener('click', async () => {
+  const id = $('accountContextMenu').dataset.accountId;
+  $('accountContextMenu').hidden = true;
+  const account = accounts.find(item => item.id === id);
+  if (!account) return;
+  const accepted = confirm(`确定清除“${account.name}”的全部本地 WhatsApp 登录数据吗？这会退出该账号，并清除 Cookie、缓存和本地会话；账号名称和备注会保留。此操作无法撤销。`);
+  if (!accepted) return;
+  try {
+    await window.waApp.clearSessionData(id);
+    alert('该账号的本地登录数据已清除。下次打开需要重新扫码登录。');
+    if (activeId === id) {
+      activeId = null;
+      $('welcome').hidden = false;
+      $('webPlaceholder').hidden = true;
+    }
+  } catch (error) { alert(error.message || '清除登录数据失败'); }
+});
 $('contextEdit').addEventListener('click', () => {
   const id = $('accountContextMenu').dataset.accountId;
   $('accountContextMenu').hidden = true;
