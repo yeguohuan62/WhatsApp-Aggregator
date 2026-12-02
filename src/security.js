@@ -1,4 +1,6 @@
 const net = require('node:net');
+const path = require('node:path');
+const { fileURLToPath } = require('node:url');
 const WA_ORIGIN = 'https://web.whatsapp.com';
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 function isValidAccountId(id) { return typeof id === 'string' && ACCOUNT_ID_PATTERN.test(id); }
@@ -16,6 +18,13 @@ function isAllowedPermission(origin, permission, mediaTypes) {
   }
   return false;
 }
+function isTrustedManagerUrl(frameUrl, expectedFilePath) {
+  try {
+    const url = new URL(frameUrl);
+    return url.protocol === 'file:' && !url.search && !url.hash &&
+      path.resolve(fileURLToPath(url)) === path.resolve(expectedFilePath);
+  } catch { return false; }
+}
 function isPrivateOrLocalHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') ||
@@ -31,4 +40,4 @@ function isAllowedExternalUrl(rawUrl) {
     return !isPrivateOrLocalHost(url.hostname);
   } catch { return false; }
 }
-module.exports = { WA_ORIGIN, isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl };
+module.exports = { WA_ORIGIN, isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl };
