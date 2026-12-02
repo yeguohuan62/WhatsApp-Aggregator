@@ -299,15 +299,19 @@ html[data-theme="light"] .nav-unread-dot{
   box-shadow:0 0 0 3px rgba(229,57,77,.10),0 0 8px rgba(229,57,77,.25);
 }
 
-/* Replace the generic W monogram with the supplied red dragon brand mark. */
-.brand-icon,
-.welcome-mark{
-  background-color:transparent!important;
-  background-image:url("./assets/dragon-logo.svg")!important;
-  background-position:center;
-  background-repeat:no-repeat;
-  background-size:contain;
-  box-shadow:none!important;
+
+/* Actual dragon emblem: use the SVG as an image, not a CSS-painted W placeholder. */
+.brand-icon{
+  display:block!important;
+  width:44px!important;height:44px!important;flex:0 0 44px!important;
+  object-fit:contain!important;border:0!important;border-radius:0!important;
+  padding:0!important;margin:0!important;
+  background:none!important;box-shadow:none!important;
 }
-.brand-icon{border-radius:0!important}
-.welcome-mark{border-radius:0!important}
+.welcome-mark{
+  display:block!important;
+  width:88px!important;height:88px!important;
+  object-fit:contain!important;border:0!important;border-radius:0!important;
+  padding:0!important;margin:0 auto!important;
+  background:none!important;box-shadow:none!important;
+}
