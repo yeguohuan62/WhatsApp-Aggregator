@@ -1,6 +1,8 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const { fileURLToPath } = require('node:url');
+const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl } = require('./security');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -28,19 +30,22 @@ function validateAccountData(data) {
   }
   const ids = new Set();
   const names = new Set();
+  const partitions = new Set();
   for (const item of data) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) {
       throw new Error('账号配置中包含无效记录');
     }
     const id = String(item.id || '').trim();
     const name = String(item.name || '').trim();
-    if (!id || !name) throw new Error('账号配置缺少必要的 ID 或名称');
+    if (!isValidAccountId(id) || !name) throw new Error('账号配置包含无效 ID 或缺少名称');
     const normalizedName = name.toLocaleLowerCase();
-    if (ids.has(id) || names.has(normalizedName)) {
+    const partition = createAccountPartition(id);
+    if (ids.has(id) || names.has(normalizedName) || partitions.has(partition)) {
       throw new Error('账号配置包含重复的 ID 或名称');
     }
     ids.add(id);
     names.add(normalizedName);
+    partitions.add(partition);
   }
   return data;
 }
@@ -121,11 +126,81 @@ function writeAccounts(items) {
     throw new Error(`保存账号配置失败，原有配置已保留：${error.message}`);
   }
 }
-function safeId(id) {
-  return String(id).replace(/[^a-zA-Z0-9_-]/g, '');
-}
 function accountPartition(id) {
-  return `persist:wa-${safeId(id)}`;
+  return createAccountPartition(id);
+}
+function assertTrustedManager(event) {
+  if (!managerWindow || managerWindow.isDestroyed() || event.sender !== managerWindow.webContents) {
+    throw new Error('拒绝来自非管理窗口的 IPC 请求');
+  }
+  try {
+    const parsed = new URL(event.senderFrame?.url || '');
+    if (parsed.protocol !== 'file:' || path.resolve(fileURLToPath(parsed)) !== path.resolve(path.join(__dirname, 'index.html'))) {
+      throw new Error('IPC 来源页面不受信任');
+    }
+  } catch { throw new Error('IPC 来源页面不受信任'); }
+}
+function openSafeExternal(rawUrl) {
+  if (!isAllowedExternalUrl(rawUrl)) return false;
+  shell.openExternal(new URL(rawUrl).href).catch(error => console.warn('无法安全打开外部链接：', error.message));
+  return true;
+}
+function installNavigationGuards(webContents) {
+  webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const target = new URL(url);
+      if (target.protocol === 'https:' && target.origin === WA_ORIGIN) return { action: 'allow' };
+      openSafeExternal(target.href);
+    } catch {}
+    return { action: 'deny' };
+  });
+  const guardNavigation = (event, targetUrl) => {
+    let target;
+    try { target = new URL(targetUrl); } catch { event.preventDefault(); return; }
+    if (target.protocol === 'https:' && target.origin === WA_ORIGIN) return;
+    event.preventDefault();
+    openSafeExternal(target.href);
+  };
+  webContents.on('will-navigate', guardNavigation);
+  webContents.on('will-redirect', guardNavigation);
+  webContents.on('page-title-updated', event => event.preventDefault());
+}
+function configureWhatsAppSession(ses) {
+  ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    let origin = '';
+    try { origin = new URL(details?.requestingUrl || webContents.getURL()).origin; } catch {}
+    callback(isAllowedPermission(origin, permission, details?.mediaTypes));
+  });
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
+    let origin = '';
+    try { origin = new URL(requestingOrigin || webContents?.getURL() || '').origin; } catch {}
+    return isAllowedPermission(origin, permission);
+  });
+}
+async function clearAccountSession(id) {
+  const partition = accountPartition(id);
+  const win = accountWindows.get(id);
+  if (win && !win.isDestroyed()) win.destroy();
+  accountWindows.delete(id);
+  const view = accountViews.get(id);
+  if (view) {
+    try {
+      if (managerWindow && !managerWindow.isDestroyed()) managerWindow.contentView.removeChildView(view);
+      view.webContents.close();
+    } catch {}
+    accountViews.delete(id);
+  }
+  if (activeAccountId === id) {
+    activeView = null;
+    activeAccountId = null;
+    activeViewDetachedForDialog = false;
+  }
+  const ses = session.fromPartition(partition);
+  await ses.clearStorageData();
+  await ses.clearCache();
+  await ses.clearAuthCache();
+  return true;
 }
 function sendAccounts() {
   if (managerWindow && !managerWindow.isDestroyed()) {
@@ -171,21 +246,7 @@ function touchAccountView(id, view) {
 function createAccountView(account) {
   const partition = accountPartition(account.id);
   const ses = session.fromPartition(partition);
-  ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
-  // Only WhatsApp Web may request notifications. Camera, microphone,
-  // media capture, geolocation, clipboard and all other permissions are denied.
-  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
-    let requestingOrigin = '';
-    try {
-      requestingOrigin = new URL(details?.requestingUrl || webContents.getURL()).origin;
-    } catch {}
-    callback(requestingOrigin === WA_ORIGIN && permission === 'notifications');
-  });
-  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-    let origin = '';
-    try { origin = new URL(requestingOrigin || webContents?.getURL() || '').origin; } catch {}
-    return origin === WA_ORIGIN && permission === 'notifications';
-  });
+  configureWhatsAppSession(ses);
 
   const view = new WebContentsView({
     webPreferences: {
@@ -193,33 +254,15 @@ function createAccountView(account) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
       backgroundThrottling: false,
     }
   });
 
   view.__waFailed = false;
-  view.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:' && parsed.origin === WA_ORIGIN) return { action: 'allow' };
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-        shell.openExternal(parsed.href);
-      }
-    } catch {}
-    return { action: 'deny' };
-  });
-  // Keep top-level navigation inside WhatsApp Web. External HTTP(S) links
-  // are opened in the system browser; non-web protocols are rejected.
-  view.webContents.on('will-navigate', (event, targetUrl) => {
-    let parsed;
-    try { parsed = new URL(targetUrl); } catch { event.preventDefault(); return; }
-    if (parsed.origin === WA_ORIGIN && parsed.protocol === 'https:') return;
-    event.preventDefault();
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      shell.openExternal(parsed.href);
-    }
-  });
-  view.webContents.on('page-title-updated', (event) => event.preventDefault());
+  installNavigationGuards(view.webContents);
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     view.__waFailed = true;
@@ -295,17 +338,7 @@ function openAccountWindow(account) {
 
   const partition = accountPartition(account.id);
   const ses = session.fromPartition(partition);
-  ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
-  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
-    let origin = '';
-    try { origin = new URL(details?.requestingUrl || webContents.getURL()).origin; } catch {}
-    callback(origin === WA_ORIGIN && permission === 'notifications');
-  });
-  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin) => {
-    let origin = '';
-    try { origin = new URL(requestingOrigin || webContents?.getURL() || '').origin; } catch {}
-    return origin === WA_ORIGIN && permission === 'notifications';
-  });
+  configureWhatsAppSession(ses);
 
   const win = new BrowserWindow({
     width: 1180,
@@ -320,26 +353,14 @@ function openAccountWindow(account) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false,
       backgroundThrottling: false
     }
   });
 
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const target = new URL(url);
-      if (target.protocol === 'https:' && target.origin === WA_ORIGIN) return { action: 'allow' };
-      if (target.protocol === 'https:' || target.protocol === 'http:') shell.openExternal(target.href);
-    } catch {}
-    return { action: 'deny' };
-  });
-  win.webContents.on('will-navigate', (event, targetUrl) => {
-    let target;
-    try { target = new URL(targetUrl); } catch { event.preventDefault(); return; }
-    if (target.protocol === 'https:' && target.origin === WA_ORIGIN) return;
-    event.preventDefault();
-    if (target.protocol === 'https:' || target.protocol === 'http:') shell.openExternal(target.href);
-  });
-  win.webContents.on('page-title-updated', event => event.preventDefault());
+  installNavigationGuards(win.webContents);
   win.on('closed', () => {
     if (accountWindows.get(account.id) === win) accountWindows.delete(account.id);
   });
@@ -367,7 +388,10 @@ function createManager() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false
     }
   });
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
@@ -383,14 +407,16 @@ function createManager() {
   });
 }
 
-ipcMain.handle('ui:dialog-open', () => {
+ipcMain.handle('ui:dialog-open', (event) => {
+  assertTrustedManager(event);
   if (activeView && managerWindow && !managerWindow.isDestroyed() && !activeViewDetachedForDialog) {
     managerWindow.contentView.removeChildView(activeView);
     activeViewDetachedForDialog = true;
   }
   return true;
 });
-ipcMain.handle('ui:dialog-close', () => {
+ipcMain.handle('ui:dialog-close', (event) => {
+  assertTrustedManager(event);
   if (activeView && managerWindow && !managerWindow.isDestroyed() && activeViewDetachedForDialog) {
     managerWindow.contentView.addChildView(activeView);
     updateActiveViewBounds();
@@ -399,8 +425,12 @@ ipcMain.handle('ui:dialog-close', () => {
   return true;
 });
 
-ipcMain.handle('accounts:list', () => readAccounts());
-ipcMain.handle('accounts:reorder', (_event, orderedIds) => {
+ipcMain.handle('accounts:list', (event) => {
+  assertTrustedManager(event);
+  return readAccounts();
+});
+ipcMain.handle('accounts:reorder', (event, orderedIds) => {
+  assertTrustedManager(event);
   if (!Array.isArray(orderedIds) || orderedIds.length > MAX_ACCOUNTS) throw new Error('账号排序数据无效');
   const items = readAccounts();
   const currentIds = new Set(items.map(item => item.id));
@@ -415,7 +445,8 @@ ipcMain.handle('accounts:reorder', (_event, orderedIds) => {
   return reordered;
 });
 
-ipcMain.handle('accounts:add', (_event, payload) => {
+ipcMain.handle('accounts:add', (event, payload) => {
+  assertTrustedManager(event);
   const items = readAccounts();
   if (items.length >= MAX_ACCOUNTS) throw new Error(`最多管理 ${MAX_ACCOUNTS} 个账号`);
   const name = String(payload?.name || '').trim();
@@ -428,7 +459,8 @@ ipcMain.handle('accounts:add', (_event, payload) => {
   sendAccounts();
   return items;
 });
-ipcMain.handle('accounts:update', (_event, payload) => {
+ipcMain.handle('accounts:update', (event, payload) => {
+  assertTrustedManager(event);
   const items = readAccounts();
   const item = items.find(x => x.id === payload?.id);
   if (!item) throw new Error('找不到该账号');
@@ -442,7 +474,8 @@ ipcMain.handle('accounts:update', (_event, payload) => {
   sendAccounts();
   return items;
 });
-ipcMain.handle('accounts:delete', (_event, id) => {
+ipcMain.handle('accounts:delete', (event, id) => {
+  assertTrustedManager(event);
   const items = readAccounts();
   if (!items.some(x => x.id === id)) return items;
   if (activeAccountId === id) detachActiveView();
@@ -455,19 +488,30 @@ ipcMain.handle('accounts:delete', (_event, id) => {
   sendAccounts();
   return next;
 });
-ipcMain.handle('accounts:open-window', (_event, id) => {
+ipcMain.handle('accounts:clear-session', async (event, id) => {
+  assertTrustedManager(event);
+  if (!readAccounts().some(account => account.id === id)) throw new Error('找不到该账号');
+  await clearAccountSession(id);
+  return true;
+});
+ipcMain.handle('accounts:open-window', (event, id) => {
+  assertTrustedManager(event);
   const account = readAccounts().find(x => x.id === id);
   if (!account) throw new Error('找不到该账号');
   openAccountWindow(account);
   return true;
 });
-ipcMain.handle('accounts:select', (_event, id) => {
+ipcMain.handle('accounts:select', (event, id) => {
+  assertTrustedManager(event);
   const account = readAccounts().find(x => x.id === id);
   if (!account) throw new Error('找不到该账号');
   showAccountView(account);
   return true;
 });
-ipcMain.handle('app:openData', () => shell.openPath(app.getPath('userData')));
+ipcMain.handle('app:openData', (event) => {
+  assertTrustedManager(event);
+  return shell.openPath(app.getPath('userData'));
+});
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
