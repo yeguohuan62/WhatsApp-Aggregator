@@ -183,3 +183,30 @@ window.waApp.onAccountError(data => {
   setStatus('页面异常');
 });
 reload();
+
+
+// Appearance preference: local to this manager window; no account/session data is touched.
+const THEME_KEY = 'wa-aggregator-theme';
+function applyTheme(theme) {
+  const selected = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = selected;
+  const toggle = $('themeToggle');
+  if (toggle) {
+    const isLight = selected === 'light';
+    toggle.setAttribute('aria-label', isLight ? '切换深色主题' : '切换浅色主题');
+    toggle.title = isLight ? '切换深色主题' : '切换浅色主题';
+    toggle.querySelector('.theme-icon').textContent = isLight ? '☾' : '☼';
+    toggle.querySelector('.theme-label').textContent = isLight ? '深色外观' : '浅色外观';
+    toggle.querySelector('.theme-state').textContent = isLight ? 'ON' : 'OFF';
+  }
+}
+function loadTheme() {
+  try { applyTheme(localStorage.getItem(THEME_KEY) || 'dark'); }
+  catch { applyTheme('dark'); }
+}
+$('themeToggle').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch {}
+});
+loadTheme();
