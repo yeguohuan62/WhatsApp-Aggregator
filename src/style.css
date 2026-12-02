@@ -298,3 +298,16 @@ html[data-theme="light"] .nav-unread-dot{
   background:#e5394d;
   box-shadow:0 0 0 3px rgba(229,57,77,.10),0 0 8px rgba(229,57,77,.25);
 }
+
+/* Replace the generic W monogram with the supplied red dragon brand mark. */
+.brand-icon,
+.welcome-mark{
+  background-color:transparent!important;
+  background-image:url("./assets/dragon-logo.svg")!important;
+  background-position:center;
+  background-repeat:no-repeat;
+  background-size:contain;
+  box-shadow:none!important;
+}
+.brand-icon{border-radius:0!important}
+.welcome-mark{border-radius:0!important}
