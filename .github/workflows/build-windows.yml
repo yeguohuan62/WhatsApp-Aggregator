@@ -37,6 +37,9 @@ jobs:
       - name: Audit all dependency severities
         run: npm run audit
 
+      - name: Run security unit tests
+        run: npm test
+
       - name: Build Windows installer
         run: npm run dist
         env:
@@ -56,6 +59,27 @@ jobs:
             $verified = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
             if ($recorded -ne $verified) { throw "SHA256 verification failed: $($file.Name)" }
           }
+
+      - name: Scan Windows installer with Microsoft Defender
+        shell: pwsh
+        run: |
+          $scanCommand = Get-Command Start-MpScan -ErrorAction SilentlyContinue
+          if (-not $scanCommand) { throw 'Microsoft Defender scan cmdlets are unavailable on this runner.' }
+          Update-MpSignature
+          $scanStart = Get-Date
+          $files = Get-ChildItem -Path dist -Filter *.exe
+          foreach ($file in $files) {
+            Write-Host "Scanning $($file.Name) with Microsoft Defender..."
+            Start-MpScan -ScanType CustomScan -ScanPath $file.FullName
+          }
+          $detections = Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {
+            $_.InitialDetectionTime -ge $scanStart -and ($_.Resources -join ';') -match 'dist|WhatsApp-Aggregator'
+          }
+          if ($detections) {
+            $detections | Format-List * | Out-String | Write-Host
+            throw 'Microsoft Defender reported a threat in the generated installer.'
+          }
+          Write-Host 'Microsoft Defender scan completed with no matching detections.'
 
       - name: Upload installer and checksum
         uses: actions/upload-artifact@v4
