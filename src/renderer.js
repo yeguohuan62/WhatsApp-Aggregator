@@ -30,7 +30,7 @@ function render() {
       const menu = $('accountContextMenu');
       menu.dataset.accountId = btn.dataset.id;
       menu.hidden = false;
-      const width = 190, height = 126;
+      const width = 190, height = 166;
       menu.style.left = Math.min(event.clientX, window.innerWidth - width - 8) + 'px';
       menu.style.top = Math.min(event.clientY, window.innerHeight - height - 8) + 'px';
     });
@@ -92,6 +92,15 @@ async function reload() {
   }
 }
 document.addEventListener('click', event => { if (!event.target.closest('#accountContextMenu')) $('accountContextMenu').hidden = true; });
+$('contextRefresh').addEventListener('click', async () => {
+  const id = $('accountContextMenu').dataset.accountId;
+  $('accountContextMenu').hidden = true;
+  try {
+    await window.waApp.refreshAccount(id);
+  } catch (error) {
+    alert(error.message || '刷新该账号页面失败');
+  }
+});
 $('contextOpenWindow').addEventListener('click', async () => {
   const id = $('accountContextMenu').dataset.accountId;
   $('accountContextMenu').hidden = true;
@@ -129,8 +138,6 @@ async function selectAccount(id) {
   try {
     unreadAccounts.delete(id);
     activeId = id;
-    $('refreshBtn').disabled = false;
-    $('refreshBtn').querySelector('.refresh-label').textContent = '刷新页面';
     render();
     $('welcome').hidden = true;
     $('errorBox').hidden = true;
@@ -191,19 +198,6 @@ $('accountForm').addEventListener('submit', async (e) => {
     else setStatus('账号资料已保存');
   } catch (err) { alert(err.message); }
 });
-$('refreshBtn').addEventListener('click', async () => {
-  const button = $('refreshBtn');
-  if (button.disabled) return;
-  button.disabled = true;
-  button.querySelector('.refresh-label').textContent = '刷新中…';
-  try {
-    await window.waApp.refreshActiveAccount();
-  } catch (error) {
-    button.disabled = !activeId;
-    button.querySelector('.refresh-label').textContent = '刷新页面';
-    alert(error.message || '刷新页面失败');
-  }
-});
 $('openDataBtn').addEventListener('click', () => window.waApp.openData());
 window.waApp.onAccountsUpdated(items => { accounts = items; render(); });
 window.waApp.onAccountLoading(data => {
@@ -211,14 +205,10 @@ window.waApp.onAccountLoading(data => {
   $('webPlaceholder').hidden = true;
   setStatus('WhatsApp 已打开');
   if (data.id === activeId) {
-    $('refreshBtn').disabled = true;
-    $('refreshBtn').querySelector('.refresh-label').textContent = '刷新中…';
   }
 });
 window.waApp.onAccountLoaded(data => {
   if (data.id !== activeId) return;
-  $('refreshBtn').disabled = false;
-  $('refreshBtn').querySelector('.refresh-label').textContent = '刷新页面';
 });
 window.waApp.onAccountUnread(data => {
   if (!data?.id) return;
@@ -231,8 +221,6 @@ window.waApp.onAccountError(data => {
   $('webPlaceholder').hidden = true;
   $('errorBox').textContent = data.message;
   $('errorBox').hidden = false;
-  $('refreshBtn').disabled = false;
-  $('refreshBtn').querySelector('.refresh-label').textContent = '重试刷新';
   setStatus('页面异常');
 });
 reload();
