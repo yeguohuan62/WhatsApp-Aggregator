@@ -294,11 +294,6 @@ function createAccountView(account) {
       managerWindow.webContents.send('account:loading', { id: account.id });
     }
   });
-  view.webContents.on('did-stop-loading', () => {
-    if (managerWindow && !managerWindow.isDestroyed()) {
-      managerWindow.webContents.send('account:loaded', { id: account.id });
-    }
-  });
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     view.__waFailed = true;
