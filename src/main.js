@@ -1,7 +1,7 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
-const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount } = require('./security');
+const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut } = require('./security');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -141,6 +141,27 @@ function openSafeExternal(rawUrl) {
   shell.openExternal(new URL(rawUrl).href).catch(error => console.warn('无法安全打开外部链接：', error.message));
   return true;
 }
+
+function installRefreshShortcut(webContents, getTarget = () => webContents) {
+  webContents.on('before-input-event', (event, input) => {
+    if (!isRefreshShortcut(input)) return;
+    event.preventDefault();
+    const target = getTarget();
+    if (!target || target.isDestroyed() || target.isCrashed()) return;
+    target.reload();
+  });
+}
+function refreshAccountPage(webContents, accountId) {
+  if (!webContents || webContents.isDestroyed() || webContents.isCrashed()) {
+    throw new Error('当前账号页面不可用，请重新选择账号');
+  }
+  if (managerWindow && !managerWindow.isDestroyed()) {
+    managerWindow.webContents.send('account:loading', { id: accountId });
+  }
+  webContents.reload();
+  return true;
+}
+
 function sendUnreadState(id, count) {
   if (!managerWindow || managerWindow.isDestroyed() || managerWindow.webContents.isDestroyed()) return;
   managerWindow.webContents.send('account:unread', { id, count, unread: count > 0 });
@@ -270,6 +291,12 @@ function createAccountView(account) {
 
   view.__waFailed = false;
   installNavigationGuards(view.webContents, account.id);
+  installRefreshShortcut(view.webContents);
+  view.webContents.on('did-stop-loading', () => {
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      managerWindow.webContents.send('account:loaded', { id: account.id });
+    }
+  });
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     view.__waFailed = true;
@@ -370,6 +397,10 @@ function openAccountWindow(account) {
   });
 
   installNavigationGuards(win.webContents, account.id);
+  installRefreshShortcut(win.webContents);
+  win.webContents.on('did-stop-loading', () => {
+    if (!win.isDestroyed()) win.setTitle(`WhatsApp — ${account.name}`);
+  });
   win.on('closed', () => {
     if (accountWindows.get(account.id) === win) accountWindows.delete(account.id);
   });
@@ -403,6 +434,7 @@ function createManager() {
       webviewTag: false
     }
   });
+  installRefreshShortcut(managerWindow.webContents, () => activeView?.webContents);
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
   managerWindow.on('resize', updateActiveViewBounds);
   managerWindow.on('closed', () => {
@@ -516,6 +548,11 @@ ipcMain.handle('accounts:select', (event, id) => {
   if (!account) throw new Error('找不到该账号');
   showAccountView(account);
   return true;
+});
+ipcMain.handle('accounts:refresh-active', (event) => {
+  assertTrustedManager(event);
+  if (!activeView || !activeAccountId) throw new Error('请先选择一个 WhatsApp 账号');
+  return refreshAccountPage(activeView.webContents, activeAccountId);
 });
 ipcMain.handle('app:openData', (event) => {
   assertTrustedManager(event);
