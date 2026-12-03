@@ -204,11 +204,6 @@ window.waApp.onAccountLoading(data => {
   if (data.id !== activeId) return;
   $('webPlaceholder').hidden = true;
   setStatus('WhatsApp 已打开');
-  if (data.id === activeId) {
-  }
-});
-window.waApp.onAccountLoaded(data => {
-  if (data.id !== activeId) return;
 });
 window.waApp.onAccountUnread(data => {
   if (!data?.id) return;
