@@ -4,6 +4,12 @@ const { fileURLToPath } = require('node:url');
 const WA_ORIGIN = 'https://web.whatsapp.com';
 const ACCOUNT_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 function isValidAccountId(id) { return typeof id === 'string' && ACCOUNT_ID_PATTERN.test(id); }
+function isRefreshShortcut(input) {
+  if (!input || input.type !== 'keyDown') return false;
+  const key = String(input.key || '').toLowerCase();
+  if (key === 'f5') return true;
+  return key === 'r' && (input.control || input.meta) && !input.alt;
+}
 function createAccountPartition(id) {
   if (!isValidAccountId(id)) throw new Error('账号 ID 格式无效，已拒绝创建 Session');
   return `persist:wa-${id}`;
@@ -57,4 +63,4 @@ function isAllowedExternalUrl(rawUrl) {
     return !isPrivateOrLocalHost(url.hostname);
   } catch { return false; }
 }
-module.exports = { WA_ORIGIN, isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount };
+module.exports = { WA_ORIGIN, isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut };
