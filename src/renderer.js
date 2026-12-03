@@ -231,6 +231,8 @@ window.waApp.onAccountError(data => {
   $('webPlaceholder').hidden = true;
   $('errorBox').textContent = data.message;
   $('errorBox').hidden = false;
+  $('refreshBtn').disabled = false;
+  $('refreshBtn').querySelector('.refresh-label').textContent = '重试刷新';
   setStatus('页面异常');
 });
 reload();
