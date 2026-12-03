@@ -317,11 +317,3 @@ html[data-theme="light"] .nav-unread-dot{
 }
 
 /* Explicit page refresh control in the account manager sidebar. */
-.refresh-toggle{width:100%;display:flex;align-items:center;gap:9px;margin:7px 0 2px;padding:9px 10px;border:1px solid #315c47;border-radius:9px;background:#172d23;color:#8de4b4;cursor:pointer;font-size:11px;text-align:left}
-.refresh-toggle:hover:not(:disabled){background:#1d3b2b;border-color:#43815f}
-.refresh-toggle:disabled{opacity:.48;cursor:not-allowed}
-.refresh-icon{font-size:17px;line-height:1}
-.refresh-label{flex:1;font-weight:650}
-.refresh-toggle kbd{font:9px inherit;color:#8fa79a;background:#10231a;border:1px solid #31513f;border-radius:5px;padding:2px 5px}
-html[data-theme="light"] .refresh-toggle{background:#eaf6ed;border-color:#c5e2ce;color:#1c7b49}
-html[data-theme="light"] .refresh-toggle kbd{background:#f8fcf9;border-color:#d4e7d9;color:#668071}
