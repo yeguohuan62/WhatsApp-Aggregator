@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount } = require('../src/security');
+const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut } = require('../src/security');
 test('account IDs reject path tricks, invalid characters and overlong IDs', () => {
   assert.equal(isValidAccountId('1733000000000_ab12cd'), true);
   assert.equal(isValidAccountId('work-account_2'), true);
@@ -48,4 +48,13 @@ test('WhatsApp title unread counters are detected without false positives', () =
   assert.equal(parseWhatsAppUnreadCount('WhatsApp Web'), 0);
   assert.equal(parseWhatsAppUnreadCount('(0) WhatsApp'), 0);
   assert.equal(parseWhatsAppUnreadCount(''), 0);
+});
+
+test('refresh shortcuts are recognized only for F5 and Ctrl/Cmd+R keydown', () => {
+  assert.equal(isRefreshShortcut({ type: 'keyDown', key: 'F5' }), true);
+  assert.equal(isRefreshShortcut({ type: 'keyDown', key: 'r', control: true }), true);
+  assert.equal(isRefreshShortcut({ type: 'keyDown', key: 'r', meta: true }), true);
+  assert.equal(isRefreshShortcut({ type: 'keyDown', key: 'r', alt: true, control: true }), false);
+  assert.equal(isRefreshShortcut({ type: 'keyUp', key: 'F5' }), false);
+  assert.equal(isRefreshShortcut({ type: 'keyDown', key: 'a', control: true }), false);
 });
