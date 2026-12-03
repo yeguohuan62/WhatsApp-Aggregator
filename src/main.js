@@ -507,16 +507,17 @@ ipcMain.handle('accounts:update', (event, payload) => {
   sendAccounts();
   return items;
 });
-ipcMain.handle('accounts:delete', (event, id) => {
+ipcMain.handle('accounts:delete', async (event, id) => {
   assertTrustedManager(event);
   const items = readAccounts();
   if (!items.some(x => x.id === id)) return items;
-  if (activeAccountId === id) detachActiveView();
-  const accountWindow = accountWindows.get(id);
-  if (accountWindow && !accountWindow.isDestroyed()) accountWindow.close();
-  accountWindows.delete(id);
-  disposeAccountView(id);
-  const next = items.filter(x => x.id !== id);
+
+  // Delete the account's isolated WhatsApp session before removing its account record.
+  // If clearing fails, keep the record so the user can retry instead of silently
+  // leaving orphaned login data behind.
+  await clearAccountSession(id);
+
+  const next = readAccounts().filter(x => x.id !== id);
   writeAccounts(next);
   sendAccounts();
   return next;
