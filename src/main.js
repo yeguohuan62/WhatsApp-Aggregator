@@ -1,8 +1,9 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, Notification } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, Notification, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut } = require('./security');
 const { shouldNotifyUnreadIncrease } = require('./notification-policy');
+const { validateQuickReply, validateQuickReplyList } = require('./quick-replies');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -25,6 +26,30 @@ const ACCOUNT_NOTIFICATION_THROTTLE_MS = 12000;
 
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
+}
+function quickRepliesPath() {
+  return path.join(app.getPath('userData'), 'quick-replies.json');
+}
+function readQuickReplies() {
+  const filePath = quickRepliesPath();
+  if (!fs.existsSync(filePath)) return [];
+  let parsed;
+  try { parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')); }
+  catch { throw new Error('快捷回复文件无法读取；原文件未修改'); }
+  return validateQuickReplyList(parsed);
+}
+function writeQuickReplies(items) {
+  const validated = validateQuickReplyList(items);
+  const filePath = quickRepliesPath();
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(validated, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tempPath, filePath);
+  } catch (error) {
+    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch {}
+    throw new Error(`保存快捷回复失败：${error.message}`);
+  }
+  return validated;
 }
 function backupDirectory() {
   return path.join(app.getPath('userData'), 'account-backups');
@@ -610,6 +635,37 @@ ipcMain.handle('accounts:refresh', (event, id) => {
 ipcMain.handle('app:openData', (event) => {
   assertTrustedManager(event);
   return shell.openPath(app.getPath('userData'));
+});
+ipcMain.handle('quick-replies:list', (event) => {
+  assertTrustedManager(event);
+  return readQuickReplies();
+});
+ipcMain.handle('quick-replies:save', (event, payload) => {
+  assertTrustedManager(event);
+  const items = readQuickReplies();
+  const clean = validateQuickReply(payload);
+  const id = String(payload?.id || '').trim();
+  if (id) {
+    const index = items.findIndex(item => item.id === id);
+    if (index < 0) throw new Error('找不到这条快捷回复');
+    items[index] = { id, ...clean };
+  } else {
+    if (items.length >= 200) throw new Error('最多保存200条快捷回复');
+    items.push({ id: `reply_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, ...clean });
+  }
+  return writeQuickReplies(items);
+});
+ipcMain.handle('quick-replies:delete', (event, id) => {
+  assertTrustedManager(event);
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('快捷回复 ID 无效');
+  return writeQuickReplies(readQuickReplies().filter(item => item.id !== id));
+});
+ipcMain.handle('quick-replies:copy', (event, id) => {
+  assertTrustedManager(event);
+  const item = readQuickReplies().find(reply => reply.id === id);
+  if (!item) throw new Error('找不到这条快捷回复');
+  clipboard.writeText(item.text);
+  return true;
 });
 
 app.whenReady().then(() => {
