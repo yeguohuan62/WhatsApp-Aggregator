@@ -546,10 +546,19 @@ ipcMain.handle('accounts:select', (event, id) => {
   showAccountView(account);
   return true;
 });
-ipcMain.handle('accounts:refresh-active', (event) => {
+ipcMain.handle('accounts:refresh', (event, id) => {
   assertTrustedManager(event);
-  if (!activeView || !activeAccountId) throw new Error('请先选择一个 WhatsApp 账号');
-  return refreshAccountPage(activeView.webContents, activeAccountId);
+  const account = readAccounts().find(item => item.id === id);
+  if (!account) throw new Error('找不到该账号');
+  const accountWindow = accountWindows.get(id);
+  if (accountWindow && !accountWindow.isDestroyed()) {
+    return refreshAccountPage(accountWindow.webContents, id);
+  }
+  const view = accountViews.get(id);
+  if (view && !view.webContents.isDestroyed() && !view.webContents.isCrashed()) {
+    return refreshAccountPage(view.webContents, id);
+  }
+  throw new Error('这个账号页面还没有打开，请先点击账号进入 WhatsApp，再使用右键刷新');
 });
 ipcMain.handle('app:openData', (event) => {
   assertTrustedManager(event);
