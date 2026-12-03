@@ -1,7 +1,8 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, Notification } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut } = require('./security');
+const { shouldNotifyUnreadIncrease } = require('./notification-policy');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -16,6 +17,11 @@ let activeViewDetachedForDialog = false;
 const accountViews = new Map();
 // Dedicated account windows share the same persistent partition as the embedded account view.
 const accountWindows = new Map();
+const lastUnreadCounts = new Map();
+const lastNotificationAtByAccount = new Map();
+let lastGlobalNotificationAt = Number.NEGATIVE_INFINITY;
+const GLOBAL_NOTIFICATION_THROTTLE_MS = 8000;
+const ACCOUNT_NOTIFICATION_THROTTLE_MS = 12000;
 
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
@@ -161,9 +167,52 @@ function refreshAccountPage(webContents, accountId) {
 
 function sendUnreadState(id, count) {
   if (!managerWindow || managerWindow.isDestroyed() || managerWindow.webContents.isDestroyed()) return;
+  const previousCount = lastUnreadCounts.get(id);
+  lastUnreadCounts.set(id, count);
   managerWindow.webContents.send('account:unread', { id, count, unread: count > 0 });
+
+  // The first title observation establishes a baseline; it must not create a
+  // burst of stale notifications while an account is initially opened.
+  if (previousCount === undefined || !Notification.isSupported()) return;
+  const accountWindow = accountWindows.get(id);
+  const isActive = activeAccountId === id ||
+    (accountWindow && !accountWindow.isDestroyed() && accountWindow.isFocused());
+  const now = Date.now();
+  if (!shouldNotifyUnreadIncrease({
+    previousCount,
+    nextCount: count,
+    isActive,
+    now,
+    lastGlobalAt: lastGlobalNotificationAt,
+    lastAccountAt: lastNotificationAtByAccount.get(id) ?? Number.NEGATIVE_INFINITY,
+    globalThrottleMs: GLOBAL_NOTIFICATION_THROTTLE_MS,
+    accountThrottleMs: ACCOUNT_NOTIFICATION_THROTTLE_MS
+  })) return;
+
+  const account = readAccounts().find(item => item.id === id);
+  if (!account) return;
+  lastGlobalNotificationAt = now;
+  lastNotificationAtByAccount.set(id, now);
+  const notification = new Notification({
+    title: `WhatsApp · ${account.name}`,
+    body: `有 ${count} 条未读消息`,
+    silent: false
+  });
+  notification.on('click', () => {
+    const current = readAccounts().find(item => item.id === id);
+    if (!current) return;
+    const existing = accountWindows.get(id);
+    if (existing && !existing.isDestroyed()) {
+      if (existing.isMinimized()) existing.restore();
+      existing.focus();
+    } else {
+      showAccountView(current);
+    }
+  });
+  notification.show();
 }
 function clearUnreadState(id) {
+  lastUnreadCounts.set(id, 0);
   sendUnreadState(id, 0);
 }
 function installNavigationGuards(webContents, accountId) {
@@ -204,6 +253,8 @@ function configureWhatsAppSession(ses) {
   });
 }
 async function clearAccountSession(id) {
+  lastUnreadCounts.delete(id);
+  lastNotificationAtByAccount.delete(id);
   const partition = accountPartition(id);
   const win = accountWindows.get(id);
   if (win && !win.isDestroyed()) win.destroy();
