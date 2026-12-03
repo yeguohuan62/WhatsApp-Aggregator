@@ -72,3 +72,12 @@ No production dependency or migration until all of these pass:
 - https://docs.wwebjs.dev/Client.html
 - https://wwebjs.dev/guide/creating-your-bot/authentication.html
 - https://www.apache.org/licenses/LICENSE-2.0
+
+
+## Initial POC CI result (2026-12-03)
+
+- The isolated harness installs successfully and passes `node --check index.js`.
+- The POC dependency audit fails: npm reports 16 vulnerabilities in the resolved dependency tree (5 moderate, 11 high). Reported affected transitive packages include `basic-ftp`, `extract-zip`, `glob`, `minimatch`, and `zod`, reached through Puppeteer and whatsapp-web.js.
+- The production Electron Windows workflow at the same branch head completed successfully, including its existing dependency audit, security unit tests, Windows installer build, SHA256 verification, and Microsoft Defender scan.
+- No real QR login, two-account isolation, proxy isolation, or 20-account performance test has been performed yet.
+- Decision: do not integrate the current whatsapp-web.js/Puppeteer dependency tree into production. Do not silence the audit or apply an unreviewed forced downgrade/override. First identify compatible patched transitive versions or a safer maintained upstream version, then rerun the full audit and compatibility tests. If the dependency tree cannot be brought to an acceptable security state, reject this integration and retain Electron's existing session architecture.
