@@ -115,7 +115,7 @@ $('contextDelete').addEventListener('click', async () => {
   $('accountContextMenu').hidden = true;
   const account = accounts.find(item => item.id === id);
   if (!account) return;
-  const accepted = confirm(`确定删除账号“${account.name}”吗？这会关闭该账号窗口并从账号列表移除。为保护数据，本操作不会删除本地 WhatsApp 登录会话；如需彻底退出并清除登录数据，请单独使用“清除登录数据”。`);
+  const accepted = confirm(`确定删除账号“${account.name}”吗？删除后会关闭该账号的所有窗口、移除账号记录，并永久清除该账号的 WhatsApp 登录数据（Cookie、缓存和本地会话）。下次添加该账号时需要重新扫码登录。此操作无法撤销。`);
   if (!accepted) return;
   try {
     await window.waApp.deleteAccount(id);
@@ -126,7 +126,7 @@ $('contextDelete').addEventListener('click', async () => {
       $('errorBox').hidden = true;
     }
     await reload();
-    setStatus('账号已删除');
+    setStatus('账号及 WhatsApp 登录数据已删除');
   } catch (error) {
     alert(error.message || '删除账号失败');
   }
