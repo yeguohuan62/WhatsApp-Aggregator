@@ -110,6 +110,27 @@ $('contextOpenWindow').addEventListener('click', async () => {
     alert(error.message || '无法打开独立账号窗口');
   }
 });
+$('contextDelete').addEventListener('click', async () => {
+  const id = $('accountContextMenu').dataset.accountId;
+  $('accountContextMenu').hidden = true;
+  const account = accounts.find(item => item.id === id);
+  if (!account) return;
+  const accepted = confirm(`确定删除账号“${account.name}”吗？这会关闭该账号窗口并从账号列表移除。为保护数据，本操作不会删除本地 WhatsApp 登录会话；如需彻底退出并清除登录数据，请单独使用“清除登录数据”。`);
+  if (!accepted) return;
+  try {
+    await window.waApp.deleteAccount(id);
+    if (activeId === id) {
+      activeId = null;
+      $('welcome').hidden = false;
+      $('webPlaceholder').hidden = true;
+      $('errorBox').hidden = true;
+    }
+    await reload();
+    setStatus('账号已删除');
+  } catch (error) {
+    alert(error.message || '删除账号失败');
+  }
+});
 $('contextClearSession').addEventListener('click', async () => {
   const id = $('accountContextMenu').dataset.accountId;
   $('accountContextMenu').hidden = true;
