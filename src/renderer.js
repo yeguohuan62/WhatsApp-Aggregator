@@ -242,6 +242,91 @@ window.waApp.onAccountError(data => {
 reload();
 
 
+// Local quick replies: copy-only workflow; sending remains an explicit user action in WhatsApp.
+let quickReplies = [];
+let editingQuickReplyId = null;
+function renderQuickReplies() {
+  const list = $('quickRepliesList');
+  if (!list) return;
+  if (!quickReplies.length) {
+    list.innerHTML = '<div class="quick-replies-empty">还没有保存话术。你可以在下方添加第一条。</div>';
+    return;
+  }
+  list.innerHTML = quickReplies.map(item => `
+    <article class="quick-reply-item">
+      <div class="quick-reply-copy"><div class="quick-reply-heading"><b>${esc(item.title)}</b><code>${esc(item.shortcut)}</code><span>${esc(item.category)}</span></div><p>${esc(item.text)}</p></div>
+      <div class="quick-reply-actions"><button type="button" data-copy-reply="${esc(item.id)}" class="secondary">复制</button><button type="button" data-edit-reply="${esc(item.id)}" class="secondary">编辑</button><button type="button" data-delete-reply="${esc(item.id)}" class="secondary">删除</button></div>
+    </article>`).join('');
+}
+async function refreshQuickReplies() {
+  quickReplies = await window.waApp.listQuickReplies();
+  renderQuickReplies();
+}
+function resetQuickReplyForm() {
+  editingQuickReplyId = null;
+  $('quickReplyForm').reset();
+  $('quickReplyFormTitle').textContent = '新增话术';
+  $('cancelQuickReplyEdit').textContent = '清空';
+}
+async function closeQuickRepliesDialog() {
+  $('quickRepliesDialog').close();
+  await window.waApp.dialogClose();
+}
+$('quickRepliesBtn').addEventListener('click', async () => {
+  try {
+    await window.waApp.dialogOpen();
+    await refreshQuickReplies();
+    resetQuickReplyForm();
+    $('quickRepliesDialog').showModal();
+  } catch (error) { alert(error.message || '无法打开快捷回复'); await window.waApp.dialogClose(); }
+});
+$('closeQuickReplies').addEventListener('click', closeQuickRepliesDialog);
+$('quickRepliesDialog').addEventListener('close', () => { window.waApp.dialogClose(); });
+$('cancelQuickReplyEdit').addEventListener('click', resetQuickReplyForm);
+$('quickReplyForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const payload = {
+    id: editingQuickReplyId,
+    title: $('quickReplyTitle').value,
+    shortcut: $('quickReplyShortcut').value,
+    category: $('quickReplyCategory').value || '通用',
+    text: $('quickReplyText').value
+  };
+  try {
+    quickReplies = await window.waApp.saveQuickReply(payload);
+    resetQuickReplyForm();
+    renderQuickReplies();
+  } catch (error) { alert(error.message || '保存快捷回复失败'); }
+});
+$('quickRepliesList').addEventListener('click', async event => {
+  const copyButton = event.target.closest('[data-copy-reply]');
+  const editButton = event.target.closest('[data-edit-reply]');
+  const deleteButton = event.target.closest('[data-delete-reply]');
+  try {
+    if (copyButton) {
+      await window.waApp.copyQuickReply(copyButton.dataset.copyReply);
+      copyButton.textContent = '已复制';
+      setTimeout(() => { if (copyButton.isConnected) copyButton.textContent = '复制'; }, 1200);
+    } else if (editButton) {
+      const item = quickReplies.find(reply => reply.id === editButton.dataset.editReply);
+      if (!item) return;
+      editingQuickReplyId = item.id;
+      $('quickReplyTitle').value = item.title;
+      $('quickReplyShortcut').value = item.shortcut;
+      $('quickReplyCategory').value = item.category;
+      $('quickReplyText').value = item.text;
+      $('quickReplyFormTitle').textContent = '编辑话术';
+      $('quickReplyTitle').focus();
+    } else if (deleteButton) {
+      const item = quickReplies.find(reply => reply.id === deleteButton.dataset.deleteReply);
+      if (!item || !confirm(`确定删除快捷回复“${item.title}”吗？`)) return;
+      quickReplies = await window.waApp.deleteQuickReply(item.id);
+      if (editingQuickReplyId === item.id) resetQuickReplyForm();
+      renderQuickReplies();
+    }
+  } catch (error) { alert(error.message || '快捷回复操作失败'); }
+});
+
 // Appearance preference: local to this manager window; no account/session data is touched.
 const THEME_KEY = 'wa-aggregator-theme';
 function applyTheme(theme) {
