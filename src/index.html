@@ -13,6 +13,7 @@
       <div class="brand"><img class="brand-icon" src="assets/dragon-logo.svg" alt="卓子强龙形标志"><div class="brand-copy"><b>卓子强出品</b><small>让每个屌毛都挣钱</small><small class="brand-contact">✈@zhuoziqiang</small></div></div>
       <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换浅色主题" title="切换浅色主题"><span class="theme-icon">☼</span><span class="theme-label">浅色外观</span><span class="theme-state">OFF</span></button>
       <button id="addBtn" class="add-account"><span class="add-symbol">＋</span> 添加账号 <kbd>⌘ N</kbd></button>
+      <button id="quickRepliesBtn" class="side-link quick-replies-button"><span aria-hidden="true">✎</span> 快捷回复 <span class="side-link-arrow">›</span></button>
       <div class="side-heading"><span>账号空间</span><span id="totalCount">0 / 20</span></div>
       <div id="accountNav" class="account-nav"></div>
       <div class="side-bottom">
@@ -40,6 +41,22 @@
       <label>备注<input id="accountNote" maxlength="100" placeholder="可选，例如：客户服务"></label>
       <div class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">取消</button><button type="submit" class="primary">保存</button></div>
     </form>
+  </dialog>
+  <dialog id="quickRepliesDialog" class="quick-replies-dialog">
+    <div class="quick-replies-shell">
+      <div class="dialog-head"><div><h3>快捷回复</h3><p class="quick-replies-hint">本地保存话术，复制后由你手动粘贴发送</p></div><button type="button" id="closeQuickReplies" class="icon-btn">×</button></div>
+      <div id="quickRepliesList" class="quick-replies-list"></div>
+      <form id="quickReplyForm" class="quick-reply-form">
+        <h4 id="quickReplyFormTitle">新增话术</h4>
+        <div class="quick-reply-grid">
+          <label>名称<input id="quickReplyTitle" maxlength="40" placeholder="例如：欢迎客户" required></label>
+          <label>快捷指令<input id="quickReplyShortcut" maxlength="25" placeholder="/hola" required></label>
+          <label>分类<input id="quickReplyCategory" maxlength="30" placeholder="通用"></label>
+        </div>
+        <label>话术内容<textarea id="quickReplyText" maxlength="2000" rows="4" placeholder="输入要保存的话术…" required></textarea></label>
+        <div class="dialog-actions"><button type="button" id="cancelQuickReplyEdit" class="secondary">清空</button><button type="submit" class="primary">保存话术</button></div>
+      </form>
+    </div>
   </dialog>
   <div id="accountContextMenu" class="context-menu" hidden><button id="contextRefresh">刷新页面</button><button id="contextOpenWindow">在独立窗口打开</button><button id="contextEdit">编辑账号</button><button id="contextDelete" class="danger-action">删除账号</button><button id="contextClearSession" class="danger-action">清除登录数据</button></div>
   <script src="renderer.js"></script>
