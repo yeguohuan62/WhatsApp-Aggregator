@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('waApp', {
   deleteAccount: (id) => ipcRenderer.invoke('accounts:delete', id),
   clearSessionData: (id) => ipcRenderer.invoke('accounts:clear-session', id),
   selectAccount: (id) => ipcRenderer.invoke('accounts:select', id),
-  refreshActiveAccount: () => ipcRenderer.invoke('accounts:refresh-active'),
+  refreshAccount: (id) => ipcRenderer.invoke('accounts:refresh', id),
   openAccountWindow: (id) => ipcRenderer.invoke('accounts:open-window', id),
   openData: () => ipcRenderer.invoke('app:openData'),
   dialogOpen: () => ipcRenderer.invoke('ui:dialog-open'),
