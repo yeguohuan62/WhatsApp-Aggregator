@@ -12,7 +12,6 @@
     <aside class="sidebar">
       <div class="brand"><img class="brand-icon" src="assets/dragon-logo.svg" alt="卓子强龙形标志"><div class="brand-copy"><b>卓子强出品</b><small>让每个屌毛都挣钱</small><small class="brand-contact">✈@zhuoziqiang</small></div></div>
       <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换浅色主题" title="切换浅色主题"><span class="theme-icon">☼</span><span class="theme-label">浅色外观</span><span class="theme-state">OFF</span></button>
-      <button id="refreshBtn" class="refresh-toggle" type="button" title="刷新当前 WhatsApp 页面（F5 / Ctrl+R）" aria-label="刷新当前 WhatsApp 页面" disabled><span class="refresh-icon">↻</span><span class="refresh-label">刷新页面</span><kbd>F5</kbd></button>
       <div class="side-heading"><span>账号空间</span><span id="totalCount">0 / 20</span></div>
       <div id="accountNav" class="account-nav"></div>
       <button id="addBtn" class="add-account"><span class="add-symbol">＋</span> 添加账号 <kbd>⌘ N</kbd></button>
@@ -42,7 +41,7 @@
       <div class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">取消</button><button type="submit" class="primary">保存</button></div>
     </form>
   </dialog>
-  <div id="accountContextMenu" class="context-menu" hidden><button id="contextOpenWindow">在独立窗口打开</button><button id="contextEdit">编辑账号</button><button id="contextClearSession" class="danger-action">清除登录数据</button></div>
+  <div id="accountContextMenu" class="context-menu" hidden><button id="contextRefresh">刷新页面</button><button id="contextOpenWindow">在独立窗口打开</button><button id="contextEdit">编辑账号</button><button id="contextClearSession" class="danger-action">清除登录数据</button></div>
   <script src="renderer.js"></script>
 </body>
 </html>
