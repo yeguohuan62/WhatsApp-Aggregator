@@ -155,9 +155,6 @@ function refreshAccountPage(webContents, accountId) {
   if (!webContents || webContents.isDestroyed() || webContents.isCrashed()) {
     throw new Error('当前账号页面不可用，请重新选择账号');
   }
-  if (managerWindow && !managerWindow.isDestroyed()) {
-    managerWindow.webContents.send('account:loading', { id: accountId });
-  }
   webContents.reload();
   return true;
 }
@@ -292,6 +289,11 @@ function createAccountView(account) {
   view.__waFailed = false;
   installNavigationGuards(view.webContents, account.id);
   installRefreshShortcut(view.webContents);
+  view.webContents.on('did-start-loading', () => {
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      managerWindow.webContents.send('account:loading', { id: account.id });
+    }
+  });
   view.webContents.on('did-stop-loading', () => {
     if (managerWindow && !managerWindow.isDestroyed()) {
       managerWindow.webContents.send('account:loaded', { id: account.id });
@@ -320,9 +322,6 @@ function createAccountView(account) {
   accountViews.set(account.id, view);
   view.webContents.loadURL(WA_URL).then(() => {
     view.__waFailed = false;
-    if (managerWindow && !managerWindow.isDestroyed()) {
-      managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
-    }
   }).catch((error) => {
     view.__waFailed = true;
     if (managerWindow && !managerWindow.isDestroyed()) {
@@ -350,8 +349,6 @@ function showAccountView(account) {
   }
   if (!view) {
     view = createAccountView(account);
-  } else {
-    managerWindow.webContents.send('account:loading', { id: account.id, name: account.name });
   }
 
   activeView = view;
