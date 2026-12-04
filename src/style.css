@@ -602,3 +602,6 @@ html[data-theme="light"] .quick-reply-form h4{color:#17364c}
   .quick-reply-grid{grid-template-columns:1fr}
   .quick-reply-item{align-items:flex-start;flex-direction:column}
 }
+
+.proxy-help{display:block;margin-top:5px;color:#819db2;font-size:11px;line-height:1.5}
+html[data-theme="light"] .proxy-help{color:#647f92}
