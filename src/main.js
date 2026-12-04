@@ -596,23 +596,26 @@ ipcMain.handle('accounts:update', async (event, payload) => {
   const previousProxyUrl = item.proxyUrl || '';
   const partition = accountPartition(item.id);
   const ses = session.fromPartition(partition);
+  const proxyChanged = nextProxy.proxyUrl !== previousProxyUrl;
   const hasLivePage = accountViews.has(item.id) || accountWindows.has(item.id);
-  if (hasLivePage) await applyAccountProxy(ses, { proxyUrl: nextProxyUrl });
+  if (hasLivePage && proxyChanged) await applyAccountProxy(ses, { proxyUrl: nextProxyUrl });
   item.name = name;
   item.note = String(payload.note || '').trim();
   item.proxyUrl = nextProxy.proxyUrl;
   try {
     writeAccounts(items);
   } catch (error) {
-    if (hasLivePage) {
+    if (hasLivePage && proxyChanged) {
       try { await applyAccountProxy(ses, { proxyUrl: previousProxyUrl }); } catch {}
     }
     throw error;
   }
   const view = accountViews.get(item.id);
-  if (view && !view.webContents.isDestroyed()) view.webContents.reload();
-  const win = accountWindows.get(item.id);
-  if (win && !win.isDestroyed()) win.webContents.reload();
+  if (proxyChanged) {
+    if (view && !view.webContents.isDestroyed()) view.webContents.reload();
+    const win = accountWindows.get(item.id);
+    if (win && !win.isDestroyed()) win.webContents.reload();
+  }
   sendAccounts();
   return items;
 });
