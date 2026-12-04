@@ -81,3 +81,17 @@ No production dependency or migration until all of these pass:
 - The production Electron Windows workflow at the same branch head completed successfully, including its existing dependency audit, security unit tests, Windows installer build, SHA256 verification, and Microsoft Defender scan.
 - No real QR login, two-account isolation, proxy isolation, or 20-account performance test has been performed yet.
 - Decision: do not integrate the current whatsapp-web.js/Puppeteer dependency tree into production. Do not silence the audit or apply an unreviewed forced downgrade/override. First identify compatible patched transitive versions or a safer maintained upstream version, then rerun the full audit and compatibility tests. If the dependency tree cannot be brought to an acceptable security state, reject this integration and retain Electron's existing session architecture.
+
+## Per-account proxy implementation (2026-12-04)
+
+The production Electron session architecture remains in place. Each account already receives its own persistent partition via `session.fromPartition('persist:wa-<accountId>')`; proxy configuration is therefore applied to that account's Session only.
+
+- Account settings now accept an optional HTTP or SOCKS5 proxy URL.
+- The main process validates and normalizes the URL; renderer input is never passed directly as Chromium proxy rules.
+- Proxy rules are applied with `ses.setProxy()` before the account's WhatsApp page is loaded.
+- When a proxy is changed for an already-open account, the app applies the new rules, closes existing session connections, and reloads only that account's open view/window.
+- Leaving the field blank selects the operating-system proxy mode.
+- Proxy usernames/passwords, PAC scripts, proxy auto-discovery, and stealth/fingerprint spoofing are not supported in this first implementation. Credentials are deliberately rejected rather than stored in plaintext.
+- A successful configuration check means the Electron Session accepted the proxy rules; it does not prove that the proxy server is reachable or that WhatsApp is accessible through it.
+
+Electron API reference: https://www.electronjs.org/docs/latest/api/structures/proxy-config and https://www.electronjs.org/docs/latest/api/session#setproxyconfig
