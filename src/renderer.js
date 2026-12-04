@@ -181,6 +181,7 @@ async function showDialog(account = null) {
   $('accountId').value = account?.id || '';
   $('accountName').value = account?.name || '';
   $('accountNote').value = account?.note || '';
+  $('accountProxy').value = account?.proxyUrl || '';
   $('accountDialog').showModal();
   $('accountName').focus();
 }
@@ -207,7 +208,7 @@ $('accountDialog').addEventListener('close', () => {
 });
 $('accountForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const data = { id: editingId, name: $('accountName').value, note: $('accountNote').value };
+  const data = { id: editingId, name: $('accountName').value, note: $('accountNote').value, proxyUrl: $('accountProxy').value };
   try {
     if (editingId) await window.waApp.updateAccount(data);
     else await window.waApp.addAccount(data);
