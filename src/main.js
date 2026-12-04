@@ -577,7 +577,8 @@ ipcMain.handle('accounts:add', (event, payload) => {
   const note = String(payload?.note || '').trim();
   if (!name) throw new Error('请输入账号名称');
   if (items.some(x => x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
-  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note, proxyUrl: '' });
+  const proxy = parseAccountProxy(payload?.proxyUrl || '');
+  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note, proxyUrl: proxy.proxyUrl });
   writeAccounts(items);
   sendAccounts();
   return items;
