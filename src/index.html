@@ -39,6 +39,7 @@
       <input type="hidden" id="accountId">
       <label>账号名称<input id="accountName" maxlength="40" placeholder="例如：工作号 01" required></label>
       <label>备注<input id="accountNote" maxlength="100" placeholder="可选，例如：客户服务"></label>
+      <label>独立代理地址<input id="accountProxy" maxlength="512" placeholder="http://127.0.0.1:8080 或 socks5://127.0.0.1:1080"><small class="proxy-help">仅作用于当前账号。支持 HTTP / SOCKS5；暂不支持代理用户名和密码。留空则使用系统代理设置。</small></label>
       <div class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">取消</button><button type="submit" class="primary">保存</button></div>
     </form>
   </dialog>
