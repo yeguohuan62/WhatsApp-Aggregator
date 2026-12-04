@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut } = require('./security');
 const { shouldNotifyUnreadIncrease } = require('./notification-policy');
 const { validateQuickReply, validateQuickReplyList } = require('./quick-replies');
+const { parseAccountProxy } = require('./proxy-config');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -70,6 +71,7 @@ function validateAccountData(data) {
     if (!isValidAccountId(id) || !name) throw new Error('账号配置包含无效 ID 或缺少名称');
     const normalizedName = name.toLocaleLowerCase();
     const partition = createAccountPartition(id);
+    parseAccountProxy(item.proxyUrl || '');
     if (ids.has(id) || names.has(normalizedName) || partitions.has(partition)) {
       throw new Error('账号配置包含重复的 ID 或名称');
     }
@@ -264,6 +266,14 @@ function installNavigationGuards(webContents, accountId) {
     sendUnreadState(accountId, unreadCount);
   });
 }
+async function applyAccountProxy(ses, account) {
+  const proxy = parseAccountProxy(account.proxyUrl || '');
+  await ses.setProxy(proxy.enabled
+    ? { mode: 'fixed_servers', proxyRules: proxy.proxyRules, proxyBypassRules: '<local>' }
+    : { mode: 'system' });
+  if (typeof ses.closeAllConnections === 'function') await ses.closeAllConnections();
+  return proxy;
+}
 function configureWhatsAppSession(ses) {
   ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
   ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
@@ -391,12 +401,14 @@ function createAccountView(account) {
     }
   });
   accountViews.set(account.id, view);
-  view.webContents.loadURL(WA_URL).then(() => {
+  applyAccountProxy(ses, account).then(() => {
+    if (!view.webContents.isDestroyed()) return view.webContents.loadURL(WA_URL);
+  }).then(() => {
     view.__waFailed = false;
   }).catch((error) => {
     view.__waFailed = true;
     if (managerWindow && !managerWindow.isDestroyed()) {
-      managerWindow.webContents.send('account:error', { id: account.id, message: error.message });
+      managerWindow.webContents.send('account:error', { id: account.id, message: `账号代理或页面加载失败：${error.message}` });
     }
   });
   return view;
@@ -474,9 +486,11 @@ function openAccountWindow(account) {
   });
 
   accountWindows.set(account.id, win);
-  win.loadURL(WA_URL).catch(error => {
+  applyAccountProxy(ses, account).then(() => {
+    if (!win.isDestroyed()) return win.loadURL(WA_URL);
+  }).catch(error => {
     if (!win.isDestroyed()) {
-      win.setTitle(`WhatsApp — ${account.name}（加载失败）`);
+      win.setTitle(`WhatsApp — ${account.name}（代理或加载失败）`);
       console.error(`独立账号窗口加载失败 [${account.id}]:`, error);
     }
   });
@@ -563,12 +577,12 @@ ipcMain.handle('accounts:add', (event, payload) => {
   const note = String(payload?.note || '').trim();
   if (!name) throw new Error('请输入账号名称');
   if (items.some(x => x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
-  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note });
+  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note, proxyUrl: '' });
   writeAccounts(items);
   sendAccounts();
   return items;
 });
-ipcMain.handle('accounts:update', (event, payload) => {
+ipcMain.handle('accounts:update', async (event, payload) => {
   assertTrustedManager(event);
   const items = readAccounts();
   const item = items.find(x => x.id === payload?.id);
@@ -576,10 +590,28 @@ ipcMain.handle('accounts:update', (event, payload) => {
   const name = String(payload.name || '').trim();
   if (!name) throw new Error('账号名称不能为空');
   if (items.some(x => x.id !== item.id && x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
+  const nextProxyUrl = String(payload.proxyUrl || '').trim();
+  const nextProxy = parseAccountProxy(nextProxyUrl);
+  const previousProxyUrl = item.proxyUrl || '';
+  const partition = accountPartition(item.id);
+  const ses = session.fromPartition(partition);
+  const hasLivePage = accountViews.has(item.id) || accountWindows.has(item.id);
+  if (hasLivePage) await applyAccountProxy(ses, { proxyUrl: nextProxyUrl });
   item.name = name;
-  // Preserve any legacy group metadata without exposing group management in the UI.
   item.note = String(payload.note || '').trim();
-  writeAccounts(items);
+  item.proxyUrl = nextProxy.proxyUrl;
+  try {
+    writeAccounts(items);
+  } catch (error) {
+    if (hasLivePage) {
+      try { await applyAccountProxy(ses, { proxyUrl: previousProxyUrl }); } catch {}
+    }
+    throw error;
+  }
+  const view = accountViews.get(item.id);
+  if (view && !view.webContents.isDestroyed()) view.webContents.reload();
+  const win = accountWindows.get(item.id);
+  if (win && !win.isDestroyed()) win.webContents.reload();
   sendAccounts();
   return items;
 });
