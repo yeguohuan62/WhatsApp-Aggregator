@@ -30,15 +30,17 @@ jobs:
           cache: npm
 
       - name: Regenerate lockfile with patched tar override
-        run: npm install --package-lock-only --ignore-scripts
+        run: npm install --package-lock-only --ignore-scripts --omit=peer
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --omit=peer
 
       - name: Check JavaScript syntax
         run: npm run check
 
-      - name: Audit all dependency severities
+      - name: Audit application and build dependencies (exclude unused optional peers)
+        # electron-builder's Squirrel Windows helper is an optional peer; this project builds NSIS only.
+        # Its legacy temp/rimraf/glob chain is not used by the NSIS target.
         run: npm run audit
 
       - name: Run security unit tests
