@@ -18,7 +18,7 @@
   },
   "build": {
     "appId": "local.whatsapp.aggregator",
-    "productName": "WhatsApp 聚合多开",
+    "productName": "卓子强WhatsApp聚合多开",
     "directories": {
       "output": "dist"
     },
@@ -43,7 +43,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "WhatsApp 聚合多开",
+      "shortcutName": "卓子强WhatsApp聚合多开",
       "differentialPackage": false
     },
     "allowMissingDependencies": false,
