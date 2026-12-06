@@ -25,7 +25,7 @@ function parseAccountProxy(input) {
   const proxyUrl = `${protocol}//${host}:${port}`;
   const proxyRules = protocol === 'http:'
     ? `http=${host}:${port};https=${host}:${port}`
-    : `socks=socks5://${host}:${port}`;
+    : `socks5://${host}:${port}`;
   return { enabled: true, proxyUrl, proxyRules };
 }
 
