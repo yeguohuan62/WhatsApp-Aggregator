@@ -47,7 +47,7 @@
       "differentialPackage": false
     },
     "allowMissingDependencies": false,
-    "artifactName": "WhatsApp-Aggregator-Setup-${version}.${ext}",
+    "artifactName": "Zhuoziqiang-WhatsApp-Aggregator-Setup-${version}.${ext}",
     "publish": [
       {
         "provider": "github",
