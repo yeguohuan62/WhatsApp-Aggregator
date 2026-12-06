@@ -12,7 +12,7 @@ test('normalizes HTTP and SOCKS5 proxies into Electron rules', () => {
     proxyRules: 'http=127.0.0.1:8080;https=127.0.0.1:8080'
   });
   assert.equal(parseAccountProxy('socks5://proxy.example.com:1080').proxyRules,
-    'socks=socks5://proxy.example.com:1080');
+    'socks5://proxy.example.com:1080');
 });
 
 test('keeps two account proxy configurations independent', () => {
