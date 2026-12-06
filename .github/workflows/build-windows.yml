@@ -8,7 +8,7 @@ on:
       - 'feature/**'
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 concurrency:
@@ -114,12 +114,13 @@ jobs:
             Write-Host "No historical duplicate artifacts need pruning."
           }
 
-      - name: Upload installer and checksum
-        uses: actions/upload-artifact@v4
-        with:
-          name: WhatsApp-Aggregator-Windows
-          path: |
-            dist/*.exe
-            dist/*.sha256
-          if-no-files-found: error
-          retention-days: 7
+      - name: Publish private GitHub prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: build-${{ github.run_number }}
+        run: |
+          $files = @(Get-ChildItem -Path dist -File | Where-Object { $_.Extension -eq '.exe' -or $_.Name.EndsWith('.sha256') })
+          if ($files.Count -lt 2) { throw 'Installer and SHA256 checksum are required.' }
+          gh release create $env:RELEASE_TAG @($files.FullName) --repo $env:GH_REPO --title "Windows build $env:GITHUB_RUN_NUMBER" --notes "Automated Windows installer. SHA256 checksum included. Source commit: $env:GITHUB_SHA" --prerelease
