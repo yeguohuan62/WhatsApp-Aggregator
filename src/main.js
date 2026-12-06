@@ -503,7 +503,7 @@ function createManager() {
     height: 850,
     minWidth: 980,
     minHeight: 650,
-    title: 'WhatsApp 聚合多开 V2',
+    title: '卓子强WhatsApp聚合多开',
     backgroundColor: '#111b21',
     autoHideMenuBar: true,
     webPreferences: {
