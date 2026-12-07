@@ -981,3 +981,28 @@ html[data-theme="light"] .utility-sidebar{
   .utility-sidebar{padding:12px 8px}
   .utility-sidebar .memory-metrics{flex-wrap:wrap;gap:6px}
 }
+
+
+/* User-resizable three-column desktop layout. */
+:root{--left-rail-width:286px;--right-rail-width:260px}
+.sidebar{width:calc(var(--left-rail-width) - 6px)!important;flex:0 0 calc(var(--left-rail-width) - 6px)!important;min-width:180px}
+.utility-sidebar{width:calc(var(--right-rail-width) - 6px)!important;flex:0 0 calc(var(--right-rail-width) - 6px)!important;min-width:180px}
+.layout-splitter{
+  position:relative;z-index:5;flex:0 0 6px;width:6px;
+  cursor:col-resize;touch-action:none;user-select:none;
+  background:transparent;outline:none;
+}
+.layout-splitter::after{
+  content:"";position:absolute;top:0;bottom:0;left:2px;width:2px;
+  background:transparent;transition:background .14s ease;
+}
+.layout-splitter:hover::after,.layout-splitter:focus-visible::after,.layout-splitter.dragging::after{
+  background:var(--green);
+}
+.layout-splitter:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+body.is-resizing-columns{cursor:col-resize!important;user-select:none!important}
+body.is-resizing-columns *{cursor:col-resize!important;user-select:none!important}
+@media(max-width:760px){
+  .sidebar{width:calc(var(--left-rail-width) - 6px)!important;flex-basis:calc(var(--left-rail-width) - 6px)!important}
+  .utility-sidebar{width:calc(var(--right-rail-width) - 6px)!important;flex-basis:calc(var(--right-rail-width) - 6px)!important}
+}
