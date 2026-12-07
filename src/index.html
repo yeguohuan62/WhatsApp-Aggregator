@@ -13,13 +13,8 @@
       <div class="brand"><img class="brand-icon" src="assets/dragon-logo.svg" alt="卓子强龙形标志"><div class="brand-copy"><b>卓子强出品</b><small>让每个屌毛都挣钱</small><small class="brand-contact">✈@zhuoziqiang</small></div></div>
       <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换浅色主题" title="切换浅色主题"><span class="theme-icon">☼</span><span class="theme-label">浅色外观</span><span class="theme-state">OFF</span></button>
       <button id="addBtn" class="add-account"><span class="add-symbol">＋</span> 添加账号 <kbd>⌘ N</kbd></button>
-      <button id="quickRepliesBtn" class="side-link quick-replies-button"><span aria-hidden="true">✎</span> 快捷回复 <span class="side-link-arrow">›</span></button>
       <div class="side-heading"><span>账号空间</span><span id="totalCount">0 / 20</span></div>
       <div id="accountNav" class="account-nav"></div>
-      <div class="side-bottom">
-        <div class="memory-card"><div class="memory-card-title"><span class="green-dot"></span> 账号运行状态</div><div class="memory-metrics"><span>账号上限 <b>20</b></span><span>自动休眠 <b>关闭</b></span></div><small>已打开的账号页面持续保留，切换账号不主动关闭页面</small></div>
-        <button id="openDataBtn" class="side-link"><span aria-hidden="true">⚙</span> 本地数据目录 <span class="side-link-arrow">↗</span></button>
-      </div>
     </aside>
     <main class="workspace">
       <section id="welcome" class="welcome">
@@ -32,6 +27,15 @@
       <div id="webPlaceholder" class="web-placeholder" hidden><div class="spinner"></div><b>正在加载 WhatsApp Web…</b><span>首次打开可能需要一些时间</span></div>
       <div id="errorBox" class="error-box" hidden></div>
     </main>
+    <aside class="utility-sidebar" aria-label="功能与状态">
+      <div class="utility-top">
+        <button id="quickRepliesBtn" class="side-link quick-replies-button"><span aria-hidden="true">✎</span> 快捷回复 <span class="side-link-arrow">›</span></button>
+      </div>
+      <div class="utility-bottom">
+        <div class="memory-card"><div class="memory-card-title"><span class="green-dot"></span> 账号运行状态</div><div class="memory-metrics"><span>账号上限 <b>20</b></span><span>自动休眠 <b>关闭</b></span></div><small>已打开的账号页面持续保留，切换账号不主动关闭页面</small></div>
+        <button id="openDataBtn" class="side-link"><span aria-hidden="true">⚙</span> 本地数据目录 <span class="side-link-arrow">↗</span></button>
+      </div>
+    </aside>
   </div>
   <dialog id="accountDialog">
     <form id="accountForm" method="dialog">
