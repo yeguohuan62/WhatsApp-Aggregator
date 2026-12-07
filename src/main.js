@@ -335,7 +335,14 @@ function sendAccounts() {
 }
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
-  return { x: 286, y: 0, width: Math.max(320, width - 286), height: Math.max(240, height) };
+  const leftRail = 286;
+  const rightRail = 260;
+  return {
+    x: leftRail,
+    y: 0,
+    width: Math.max(320, width - leftRail - rightRail),
+    height: Math.max(240, height)
+  };
 }
 function detachActiveView() {
   if (!activeView || !managerWindow || managerWindow.isDestroyed()) return;
