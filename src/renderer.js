@@ -358,13 +358,19 @@ loadTheme();
 // Resizable left and right rails. Widths are persisted locally and mirrored to the
 // main process so the native WhatsApp WebContentsView always matches the visible workspace.
 (() => {
+  const shell = document.querySelector('.shell');
+  const utilityToggle = document.getElementById('toggleUtilityRail');
+  const COLLAPSE_KEY = 'wa-utility-rail-collapsed';
+
   const root = document.documentElement;
   const minLeft = 210, maxLeft = 420, minRight = 200, maxRight = 420;
   let leftWidth = 286, rightWidth = 260;
+  let utilityCollapsed = false;
   try {
     const saved = JSON.parse(localStorage.getItem('wa-layout-widths') || '{}');
     if (Number.isFinite(saved.left)) leftWidth = Math.min(maxLeft, Math.max(minLeft, saved.left));
     if (Number.isFinite(saved.right)) rightWidth = Math.min(maxRight, Math.max(minRight, saved.right));
+    utilityCollapsed = localStorage.getItem(COLLAPSE_KEY) === 'true';
   } catch {}
   const apply = () => {
     // Keep a usable center workspace even when both rails are expanded.
@@ -386,12 +392,21 @@ loadTheme();
     effectiveLeft = Math.round(effectiveLeft);
     effectiveRight = Math.round(effectiveRight);
     root.style.setProperty('--left-rail-width', effectiveLeft + 'px');
-    root.style.setProperty('--right-rail-width', effectiveRight + 'px');
-    window.waApp.setLayoutWidths({ left: effectiveLeft, right: effectiveRight }).catch(() => {});
+    root.style.setProperty('--right-rail-width', (utilityCollapsed ? 0 : effectiveRight) + 'px');
+    shell.classList.toggle('utility-collapsed', utilityCollapsed);
+    utilityToggle.setAttribute('aria-expanded', String(!utilityCollapsed));
+    utilityToggle.setAttribute('aria-label', utilityCollapsed ? '展开右侧功能栏' : '收起右侧功能栏');
+    utilityToggle.title = utilityCollapsed ? '展开右侧功能栏' : '收起右侧功能栏';
+    window.waApp.setLayoutWidths({ left: effectiveLeft, right: utilityCollapsed ? 0 : effectiveRight }).catch(() => {});
   };
   const persist = () => {
     try { localStorage.setItem('wa-layout-widths', JSON.stringify({left:leftWidth,right:rightWidth})); } catch {}
   };
+  utilityToggle.addEventListener('click', () => {
+    utilityCollapsed = !utilityCollapsed;
+    try { localStorage.setItem(COLLAPSE_KEY, String(utilityCollapsed)); } catch {}
+    apply();
+  });
   apply();
   window.addEventListener('resize', apply);
   for (const handle of document.querySelectorAll('.layout-splitter')) {
