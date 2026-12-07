@@ -333,14 +333,15 @@ function sendAccounts() {
     managerWindow.webContents.send('accounts:updated', readAccounts());
   }
 }
+let managerLayoutWidths = { left: 286, right: 260 };
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
-  const leftRail = 286;
-  const rightRail = 260;
+  const leftRail = managerLayoutWidths.left;
+  const rightRail = managerLayoutWidths.right;
   return {
     x: leftRail,
     y: 0,
-    width: Math.max(320, width - leftRail - rightRail),
+    width: Math.max(240, width - leftRail - rightRail),
     height: Math.max(240, height)
   };
 }
@@ -551,6 +552,19 @@ function createManager() {
     managerWindow = null;
   });
 }
+
+ipcMain.handle('ui:set-layout-widths', (event, widths) => {
+  assertTrustedManager(event);
+  if (!widths || !Number.isFinite(widths.left) || !Number.isFinite(widths.right)) {
+    throw new Error('窗口宽度参数无效');
+  }
+  managerLayoutWidths = {
+    left: Math.round(Math.min(420, Math.max(210, widths.left))),
+    right: Math.round(Math.min(420, Math.max(200, widths.right)))
+  };
+  updateActiveViewBounds();
+  return { ...managerLayoutWidths };
+});
 
 ipcMain.handle('ui:dialog-open', (event) => {
   assertTrustedManager(event);
