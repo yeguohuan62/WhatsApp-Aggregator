@@ -367,14 +367,33 @@ loadTheme();
     if (Number.isFinite(saved.right)) rightWidth = Math.min(maxRight, Math.max(minRight, saved.right));
   } catch {}
   const apply = () => {
-    root.style.setProperty('--left-rail-width', leftWidth + 'px');
-    root.style.setProperty('--right-rail-width', rightWidth + 'px');
-    window.waApp.setLayoutWidths({ left: leftWidth, right: rightWidth }).catch(() => {});
+    // Keep a usable center workspace even when both rails are expanded.
+    const availableRails = Math.max(minLeft + minRight, window.innerWidth - 332);
+    let effectiveLeft = leftWidth;
+    let effectiveRight = rightWidth;
+    const overflow = effectiveLeft + effectiveRight - availableRails;
+    if (overflow > 0) {
+      const leftRoom = effectiveLeft - minLeft;
+      const rightRoom = effectiveRight - minRight;
+      const totalRoom = leftRoom + rightRoom;
+      if (totalRoom > 0) {
+        const leftReduction = Math.min(leftRoom, overflow * leftRoom / totalRoom);
+        const rightReduction = Math.min(rightRoom, overflow - leftReduction);
+        effectiveLeft -= leftReduction;
+        effectiveRight -= rightReduction;
+      }
+    }
+    effectiveLeft = Math.round(effectiveLeft);
+    effectiveRight = Math.round(effectiveRight);
+    root.style.setProperty('--left-rail-width', effectiveLeft + 'px');
+    root.style.setProperty('--right-rail-width', effectiveRight + 'px');
+    window.waApp.setLayoutWidths({ left: effectiveLeft, right: effectiveRight }).catch(() => {});
   };
   const persist = () => {
     try { localStorage.setItem('wa-layout-widths', JSON.stringify({left:leftWidth,right:rightWidth})); } catch {}
   };
   apply();
+  window.addEventListener('resize', apply);
   for (const handle of document.querySelectorAll('.layout-splitter')) {
     const side = handle.dataset.split;
     const min = side === 'left' ? minLeft : minRight;
