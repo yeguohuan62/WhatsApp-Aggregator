@@ -1028,3 +1028,34 @@ body.is-resizing-columns *{cursor:col-resize!important;user-select:none!importan
 .shell:not(.utility-collapsed) .rail-toggle::after{content:"›"}
 .shell.utility-collapsed .rail-toggle{font-size:0}
 .shell.utility-collapsed .rail-toggle::after{font-size:17px}
+
+
+/* Keep the collapse/expand control inside its reserved rail so the native
+   WhatsApp WebContentsView cannot cover it. The 28px rail is the only
+   remaining edge when the utility panel is collapsed. */
+.right-rail-control{
+  flex:0 0 28px!important;
+  width:28px!important;
+}
+.right-rail-control .right-splitter{
+  flex:0 0 6px;
+  width:6px;
+}
+.utility-sidebar{
+  width:calc(var(--right-rail-width) - 28px)!important;
+  flex:0 0 calc(var(--right-rail-width) - 28px)!important;
+}
+.rail-toggle{
+  left:50%!important;
+  transform:translate(-50%,-50%)!important;
+}
+.shell.utility-collapsed .right-rail-control{
+  flex:0 0 28px!important;
+  width:28px!important;
+}
+.shell.utility-collapsed .utility-sidebar{
+  display:none!important;
+}
+.shell.utility-collapsed .right-rail-control .right-splitter{
+  display:none!important;
+}
