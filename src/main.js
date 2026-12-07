@@ -337,7 +337,7 @@ let managerLayoutWidths = { left: 286, right: 260 };
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
   const leftRail = managerLayoutWidths.left;
-  const rightRail = managerLayoutWidths.right === 0 ? 24 : managerLayoutWidths.right;
+  const rightRail = managerLayoutWidths.right === 0 ? 28 : managerLayoutWidths.right;
   return {
     x: leftRail,
     y: 0,
