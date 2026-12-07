@@ -337,7 +337,7 @@ let managerLayoutWidths = { left: 286, right: 260 };
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
   const leftRail = managerLayoutWidths.left;
-  const rightRail = managerLayoutWidths.right;
+  const rightRail = managerLayoutWidths.right === 0 ? 24 : managerLayoutWidths.right + 6;
   return {
     x: leftRail,
     y: 0,
@@ -560,7 +560,7 @@ ipcMain.handle('ui:set-layout-widths', (event, widths) => {
   }
   managerLayoutWidths = {
     left: Math.round(Math.min(420, Math.max(210, widths.left))),
-    right: Math.round(Math.min(420, Math.max(200, widths.right)))
+    right: widths.right === 0 ? 0 : Math.round(Math.min(420, Math.max(200, widths.right)))
   };
   updateActiveViewBounds();
   return { ...managerLayoutWidths };
