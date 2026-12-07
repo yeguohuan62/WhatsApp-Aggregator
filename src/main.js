@@ -288,29 +288,44 @@ function configureWhatsAppSession(ses) {
   });
 }
 async function clearAccountSession(id) {
-  lastUnreadCounts.delete(id);
-  lastNotificationAtByAccount.delete(id);
   const partition = accountPartition(id);
   const win = accountWindows.get(id);
-  if (win && !win.isDestroyed()) win.destroy();
+  if (win && !win.isDestroyed()) {
+    win.destroy();
+    if (!win.isDestroyed()) throw new Error('账号窗口未能关闭，登录数据未清理');
+  }
   accountWindows.delete(id);
+
   const view = accountViews.get(id);
   if (view) {
-    try {
-      if (managerWindow && !managerWindow.isDestroyed()) managerWindow.contentView.removeChildView(view);
-      if (!view.webContents.isDestroyed()) view.webContents.destroy();
-    } catch {}
+    if (managerWindow && !managerWindow.isDestroyed()) {
+      try { managerWindow.contentView.removeChildView(view); } catch {}
+    }
+    if (!view.webContents.isDestroyed()) {
+      view.webContents.destroy();
+      if (!view.webContents.isDestroyed()) throw new Error('账号页面未能关闭，登录数据未清理');
+    }
     accountViews.delete(id);
   }
+
   if (activeAccountId === id) {
     activeView = null;
     activeAccountId = null;
     activeViewDetachedForDialog = false;
   }
+
   const ses = session.fromPartition(partition);
-  await ses.clearStorageData();
-  await ses.clearCache();
-  await ses.clearAuthCache();
+  try {
+    await ses.closeAllConnections();
+    await ses.clearStorageData();
+    await ses.clearCache();
+    await ses.clearAuthCache();
+  } catch (error) {
+    throw new Error(`账号登录数据清理失败，账号记录将保留以便重试：${error.message}`);
+  }
+
+  lastUnreadCounts.delete(id);
+  lastNotificationAtByAccount.delete(id);
   return true;
 }
 function sendAccounts() {
