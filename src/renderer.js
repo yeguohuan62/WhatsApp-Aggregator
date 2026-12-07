@@ -353,3 +353,71 @@ $('themeToggle').addEventListener('click', () => {
   try { localStorage.setItem(THEME_KEY, next); } catch {}
 });
 loadTheme();
+
+
+// Resizable left and right rails. Widths are persisted locally and mirrored to the
+// main process so the native WhatsApp WebContentsView always matches the visible workspace.
+(() => {
+  const root = document.documentElement;
+  const minLeft = 210, maxLeft = 420, minRight = 200, maxRight = 420;
+  let leftWidth = 286, rightWidth = 260;
+  try {
+    const saved = JSON.parse(localStorage.getItem('wa-layout-widths') || '{}');
+    if (Number.isFinite(saved.left)) leftWidth = Math.min(maxLeft, Math.max(minLeft, saved.left));
+    if (Number.isFinite(saved.right)) rightWidth = Math.min(maxRight, Math.max(minRight, saved.right));
+  } catch {}
+  const apply = () => {
+    root.style.setProperty('--left-rail-width', leftWidth + 'px');
+    root.style.setProperty('--right-rail-width', rightWidth + 'px');
+    window.waApp.setLayoutWidths({ left: leftWidth, right: rightWidth }).catch(() => {});
+  };
+  const persist = () => {
+    try { localStorage.setItem('wa-layout-widths', JSON.stringify({left:leftWidth,right:rightWidth})); } catch {}
+  };
+  apply();
+  for (const handle of document.querySelectorAll('.layout-splitter')) {
+    const side = handle.dataset.split;
+    const min = side === 'left' ? minLeft : minRight;
+    const max = side === 'left' ? maxLeft : maxRight;
+    const get = () => side === 'left' ? leftWidth : rightWidth;
+    const set = value => {
+      if (side === 'left') leftWidth = value;
+      else rightWidth = value;
+      apply();
+    };
+    let startX = 0, startWidth = 0;
+    handle.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      startX = event.clientX;
+      startWidth = get();
+      handle.setPointerCapture(event.pointerId);
+      handle.classList.add('dragging');
+      document.body.classList.add('is-resizing-columns');
+      event.preventDefault();
+    });
+    handle.addEventListener('pointermove', event => {
+      if (!handle.hasPointerCapture(event.pointerId)) return;
+      const delta = event.clientX - startX;
+      const adjusted = side === 'left' ? startWidth + delta : startWidth - delta;
+      set(Math.round(Math.min(max, Math.max(min, adjusted))));
+    });
+    const finish = event => {
+      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      handle.classList.remove('dragging');
+      document.body.classList.remove('is-resizing-columns');
+      persist();
+    };
+    handle.addEventListener('pointerup', finish);
+    handle.addEventListener('pointercancel', finish);
+    handle.addEventListener('keydown', event => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      let value = get();
+      if (event.key === 'Home') value = min;
+      else if (event.key === 'End') value = max;
+      else value += (event.key === 'ArrowRight' ? 12 : -12) * (side === 'left' ? 1 : -1);
+      set(Math.round(Math.min(max, Math.max(min, value))));
+      persist();
+    });
+  }
+})();
