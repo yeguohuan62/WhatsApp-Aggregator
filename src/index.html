@@ -28,7 +28,10 @@
       <div id="webPlaceholder" class="web-placeholder" hidden><div class="spinner"></div><b>正在加载 WhatsApp Web…</b><span>首次打开可能需要一些时间</span></div>
       <div id="errorBox" class="error-box" hidden></div>
     </main>
-    <div class="layout-splitter right-splitter" role="separator" aria-orientation="vertical" aria-label="调整功能栏宽度" tabindex="0" data-split="right"></div>
+    <div class="right-rail-control">
+      <button id="toggleUtilityRail" class="rail-toggle" type="button" aria-label="收起右侧功能栏" aria-expanded="true" title="收起右侧功能栏">›</button>
+      <div class="layout-splitter right-splitter" role="separator" aria-orientation="vertical" aria-label="调整功能栏宽度" tabindex="0" data-split="right"></div>
+    </div>
     <aside class="utility-sidebar" aria-label="功能与状态">
       <div class="utility-top">
         <button id="quickRepliesBtn" class="side-link quick-replies-button"><span aria-hidden="true">✎</span> 快捷回复 <span class="side-link-arrow">›</span></button>
