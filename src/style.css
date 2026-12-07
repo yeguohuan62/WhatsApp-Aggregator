@@ -1006,3 +1006,25 @@ body.is-resizing-columns *{cursor:col-resize!important;user-select:none!importan
   .sidebar{width:calc(var(--left-rail-width) - 6px)!important;flex-basis:calc(var(--left-rail-width) - 6px)!important}
   .utility-sidebar{width:calc(var(--right-rail-width) - 6px)!important;flex-basis:calc(var(--right-rail-width) - 6px)!important}
 }
+
+
+/* Collapsible utility rail. The narrow handle remains available when collapsed. */
+.right-rail-control{position:relative;display:flex;flex:0 0 6px;width:6px;align-items:stretch}
+.right-rail-control .right-splitter{flex:1 1 auto;width:6px}
+.rail-toggle{
+  position:absolute;z-index:10;top:50%;left:-10px;transform:translate(-50%,-50%);
+  width:22px;height:54px;border:1px solid var(--sidebar-border);border-radius:8px;
+  background:var(--panel);color:var(--muted);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:17px;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);transition:background .15s,color .15s,border-color .15s;
+}
+.rail-toggle:hover{background:var(--panel-hover);color:var(--text);border-color:var(--green)}
+.rail-toggle:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.shell.utility-collapsed .utility-sidebar{display:none}
+.shell.utility-collapsed .right-rail-control{flex-basis:24px;width:24px}
+.shell.utility-collapsed .right-rail-control .right-splitter{display:none}
+.shell.utility-collapsed .rail-toggle{left:50%;transform:translate(-50%,-50%)}
+.shell.utility-collapsed .rail-toggle::after{content:"‹"}
+.shell:not(.utility-collapsed) .rail-toggle::after{content:"›"}
+.shell.utility-collapsed .rail-toggle{font-size:0}
+.shell.utility-collapsed .rail-toggle::after{font-size:17px}
