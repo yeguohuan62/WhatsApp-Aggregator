@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('waApp', {
   saveQuickReply: (data) => ipcRenderer.invoke('quick-replies:save', data),
   deleteQuickReply: (id) => ipcRenderer.invoke('quick-replies:delete', id),
   copyQuickReply: (id) => ipcRenderer.invoke('quick-replies:copy', id),
+  setLayoutWidths: (widths) => ipcRenderer.invoke('ui:set-layout-widths', widths),
   dialogOpen: () => ipcRenderer.invoke('ui:dialog-open'),
   dialogClose: () => ipcRenderer.invoke('ui:dialog-close'),
   onAccountsUpdated: (callback) => ipcRenderer.on('accounts:updated', (_event, items) => callback(items)),
