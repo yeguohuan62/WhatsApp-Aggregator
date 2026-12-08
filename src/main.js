@@ -336,13 +336,14 @@ function sendAccounts() {
 let managerLayoutWidths = { left: 286, right: 260 };
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
+  const inset = 8;
   const leftRail = managerLayoutWidths.left;
   const rightRail = managerLayoutWidths.right === 0 ? 28 : managerLayoutWidths.right;
   return {
-    x: leftRail,
-    y: 0,
-    width: Math.max(240, width - leftRail - rightRail),
-    height: Math.max(240, height)
+    x: inset + leftRail,
+    y: inset,
+    width: Math.max(240, width - leftRail - rightRail - inset * 2),
+    height: Math.max(240, height - inset * 2)
   };
 }
 function detachActiveView() {
