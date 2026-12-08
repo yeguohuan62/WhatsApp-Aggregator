@@ -1059,3 +1059,54 @@ body.is-resizing-columns *{cursor:col-resize!important;user-select:none!importan
 .shell.utility-collapsed .right-rail-control .right-splitter{
   display:none!important;
 }
+
+
+/* Rounded macOS-style application frame and consistent control geometry. */
+:root{
+  --radius-window:18px;
+  --radius-panel:14px;
+  --radius-card:12px;
+  --radius-control:10px;
+  --radius-compact:8px;
+  --window-inset:8px;
+}
+body{
+  background:#080c0f;
+}
+.shell{
+  width:calc(100vw - 16px);
+  height:calc(100vh - 16px);
+  margin:8px;
+  border:1px solid var(--sidebar-border);
+  border-radius:var(--radius-window);
+  overflow:hidden;
+  isolation:isolate;
+  box-shadow:0 10px 36px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.025);
+}
+.nav-item,.theme-toggle,.memory-card,.side-link,.add-account,
+.tool-btn,.secondary,.primary,.tips,.context-menu,.rail-toggle,
+.quick-reply-item,.quick-reply-form,.quick-reply-form input,
+.quick-reply-form textarea,.quick-replies-empty,.quick-reply-heading code{
+  border-radius:var(--radius-card);
+}
+.nav-dot,.theme-icon,.add-account kbd,.nav-state,
+.status-pill,.side-heading span:last-child{
+  border-radius:var(--radius-compact);
+}
+dialog,.quick-replies-dialog{
+  border-radius:var(--radius-panel);
+}
+input,textarea,select{
+  border-radius:var(--radius-control);
+}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+  outline-offset:3px;
+}
+@media(max-width:760px){
+  .shell{
+    width:calc(100vw - 10px);
+    height:calc(100vh - 10px);
+    margin:5px;
+    border-radius:15px;
+  }
+}
