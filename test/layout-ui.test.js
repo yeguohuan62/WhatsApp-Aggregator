@@ -1,0 +1,34 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const css = fs.readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
+const renderer = fs.readFileSync(path.join(__dirname, '../src/renderer.js'), 'utf8');
+const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+
+test('rounded application frame uses the shared macOS corner-radius tokens', () => {
+  assert.match(css, /--radius-window:18px/);
+  assert.match(css, /--radius-panel:14px/);
+  assert.match(css, /--radius-card:12px/);
+  assert.match(css, /--radius-control:10px/);
+  assert.match(css, /\.shell\s*\{[^}]*border-radius:var\(--radius-window\)/s);
+  assert.match(css, /\.shell\s*\{[^}]*overflow:hidden/s);
+});
+
+test('right utility panel has a persistent accessible collapse control', () => {
+  assert.match(html, /id="toggleUtilityRail"/);
+  assert.match(html, /class="utility-sidebar"/);
+  assert.match(renderer, /wa-utility-rail-collapsed/);
+  assert.match(renderer, /localStorage\.setItem\(COLLAPSE_KEY, String\(utilityCollapsed\)\)/);
+  assert.match(renderer, /aria-expanded/);
+  assert.match(css, /\.shell\.utility-collapsed \.utility-sidebar\s*\{\s*display:none/s);
+});
+
+test('native WhatsApp view bounds respect the rounded frame inset and collapsed rail handle', () => {
+  assert.match(main, /const inset = 8/);
+  assert.match(main, /x: inset \+ leftRail/);
+  assert.match(main, /rightRail = managerLayoutWidths\.right === 0 \? 28/);
+  assert.match(main, /height: Math\.max\(240, height - inset \* 2\)/);
+});
