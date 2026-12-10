@@ -455,3 +455,30 @@ loadTheme();
     });
   }
 })();
+
+
+// Argentina Spanish → Chinese translation preference.
+// This preference is persisted locally. The translation engine is intentionally
+// reported as pending until an offline model and message-render integration are installed.
+(() => {
+  const KEY = 'wa-argentina-translation-enabled';
+  const toggle = $('translationToggle');
+  const hint = $('translationToggleHint');
+  if (!toggle) return;
+  let enabled = true;
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved !== null) enabled = saved === 'true';
+  } catch {}
+  const renderTranslationPreference = () => {
+    toggle.setAttribute('aria-checked', String(enabled));
+    toggle.title = enabled ? '已开启自动翻译偏好' : '已关闭自动翻译偏好';
+    if (hint) hint.textContent = enabled ? '引擎接入后自动翻译新收到的消息' : '已关闭自动翻译偏好';
+  };
+  toggle.addEventListener('click', () => {
+    enabled = !enabled;
+    try { localStorage.setItem(KEY, String(enabled)); } catch {}
+    renderTranslationPreference();
+  });
+  renderTranslationPreference();
+})();
