@@ -1276,3 +1276,50 @@ html[data-theme="light"] .context-menu{background:rgba(255,255,255,.98);border-c
 html[data-theme="light"] .context-menu button{color:var(--text-primary)}
 html[data-theme="light"] .context-menu button:hover{background:#eaf6ee;color:#176c40}
 html[data-theme="light"] .rail-toggle{background:#fff;border-color:var(--stroke-strong);color:var(--text-secondary)}
+
+
+/* Argentina Spanish → Chinese translation card in the utility rail. */
+.translation-card{
+  display:flex;flex-direction:column;gap:12px;
+  padding:13px 12px;
+  border:1px solid var(--stroke-subtle,rgba(190,211,199,.12));
+  border-radius:var(--radius-card,12px);
+  background:linear-gradient(155deg,rgba(45,91,67,.24),rgba(27,35,40,.82));
+}
+.translation-card-head{display:flex;align-items:center;gap:9px;min-width:0}
+.translation-icon{
+  width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;
+  border-radius:10px;background:rgba(66,217,149,.13);color:#8ce8b5;
+  font-size:14px;font-weight:750;border:1px solid rgba(66,217,149,.16)
+}
+.translation-heading{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.translation-heading b{font-size:12px;color:var(--text-primary,#eef5f0)}
+.translation-heading small,.translation-description,.translation-setting-row small{
+  font-size:10px;line-height:1.5;color:var(--text-secondary,#a2afa8)
+}
+.translation-status{
+  white-space:nowrap;font-size:9px;font-weight:650;padding:4px 6px;border-radius:20px;
+  color:#e8b66e;background:rgba(196,137,52,.12);border:1px solid rgba(196,137,52,.2)
+}
+.translation-description{margin:0}
+.translation-setting-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding-top:10px;border-top:1px solid var(--stroke-subtle,rgba(190,211,199,.1))
+}
+.translation-setting-row>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.translation-setting-row b{font-size:10px;color:var(--text-primary,#eef5f0)}
+.translation-switch{
+  width:36px;height:21px;flex:0 0 36px;border:1px solid var(--stroke-strong,rgba(190,211,199,.18));
+  border-radius:20px;padding:2px;background:rgba(130,145,137,.22);cursor:pointer;
+  display:flex;align-items:center;justify-content:flex-start
+}
+.translation-switch span{width:15px;height:15px;border-radius:50%;background:#aab7af;transition:transform .18s ease,background .18s ease}
+.translation-switch[aria-checked="true"]{background:#208a59;border-color:#35c982;justify-content:flex-end}
+.translation-switch[aria-checked="true"] span{background:white}
+.translation-switch:focus-visible{outline:2px solid var(--focus-ring,rgba(66,217,149,.42));outline-offset:3px}
+.translation-local-note{display:flex;align-items:center;gap:6px;font-size:9px;line-height:1.45;color:var(--text-tertiary,#7f8d85)}
+.translation-local-note .green-dot{width:6px;height:6px;flex:0 0 6px}
+html[data-theme="light"] .translation-card{background:linear-gradient(155deg,#edf8f0,#fff);border-color:#d6e9dc}
+html[data-theme="light"] .translation-icon{background:#e2f5e9;color:#176c40;border-color:#cde8d7}
+html[data-theme="light"] .translation-heading b,html[data-theme="light"] .translation-setting-row b{color:#1d2a22}
+html[data-theme="light"] .translation-heading small,html[data-theme="light"] .translation-description,html[data-theme="light"] .translation-setting-row small,html[data-theme="light"] .translation-local-note{color:#64736a}
