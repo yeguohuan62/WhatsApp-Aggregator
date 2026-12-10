@@ -34,6 +34,22 @@
     </div>
     <aside class="utility-sidebar" aria-label="功能与状态">
       <div class="utility-top">
+        <section class="translation-card" aria-labelledby="translationTitle">
+          <div class="translation-card-head">
+            <div class="translation-icon" aria-hidden="true">文</div>
+            <div class="translation-heading">
+              <b id="translationTitle">阿根廷语翻译</b>
+              <small>西班牙语 → 中文</small>
+            </div>
+            <span id="translationStatus" class="translation-status">准备接入</span>
+          </div>
+          <p class="translation-description">收到的阿根廷西班牙语消息将在原文下方显示中文。你发送的消息不会翻译。</p>
+          <div class="translation-setting-row">
+            <div><b>自动翻译收到的消息</b><small id="translationToggleHint">翻译引擎接入后生效</small></div>
+            <button id="translationToggle" class="translation-switch" type="button" role="switch" aria-checked="true" aria-label="自动翻译收到的消息"><span></span></button>
+          </div>
+          <div class="translation-local-note"><span class="green-dot"></span> 目标：本地处理，聊天内容不上传翻译服务</div>
+        </section>
         <button id="quickRepliesBtn" class="side-link quick-replies-button"><span aria-hidden="true">✎</span> 快捷回复 <span class="side-link-arrow">›</span></button>
       </div>
       <div class="utility-bottom">
