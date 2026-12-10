@@ -1110,3 +1110,169 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
     border-radius:15px;
   }
 }
+
+
+/* 2026 UI refinement: calmer hierarchy, consistent materials, and clearer states.
+   Inspired by Apple HIG principles and multi-service desktop navigation patterns;
+   all values below are product design choices, not copied Apple system values. */
+:root{
+  --surface-0:#0e1215;
+  --surface-1:#151b1f;
+  --surface-2:#1b2328;
+  --surface-3:#222c32;
+  --stroke-subtle:rgba(190,211,199,.10);
+  --stroke-strong:rgba(190,211,199,.17);
+  --text-primary:#eef5f0;
+  --text-secondary:#a2afa8;
+  --text-tertiary:#7f8d85;
+  --accent:#42d995;
+  --accent-hover:#5be4a7;
+  --accent-tint:rgba(66,217,149,.11);
+  --focus-ring:rgba(66,217,149,.42);
+  --radius-window:18px;
+  --radius-panel:14px;
+  --radius-card:12px;
+  --radius-control:10px;
+  --motion-standard:cubic-bezier(.2,.7,.2,1);
+}
+body{color:var(--text-primary);font-size:13px}
+.shell{
+  background:
+    radial-gradient(ellipse at 74% -10%,rgba(66,217,149,.055),transparent 38%),
+    var(--surface-0);
+}
+.sidebar,.utility-sidebar{
+  background:rgba(20,27,31,.97);
+  border-color:var(--stroke-subtle);
+}
+.brand b,.nav-label b,.memory-card-title{color:var(--text-primary)}
+.brand small,.nav-label small,.memory-card>small{color:var(--text-tertiary)}
+.side-heading{color:var(--text-secondary)}
+.nav-item{
+  min-height:46px;
+  border-color:transparent;
+  transition:background .18s var(--motion-standard),border-color .18s var(--motion-standard),transform .18s var(--motion-standard);
+}
+.nav-item:hover{background:rgba(255,255,255,.045);border-color:var(--stroke-subtle)}
+.nav-item.active{
+  background:linear-gradient(100deg,rgba(47,142,94,.22),rgba(37,63,51,.34));
+  border-color:rgba(83,197,137,.22);
+  box-shadow:inset 2px 0 var(--accent);
+}
+.nav-item:focus-visible,.theme-toggle:focus-visible,.side-link:focus-visible,
+.add-account:focus-visible,.tool-btn:focus-visible,.primary:focus-visible,
+.secondary:focus-visible,.rail-toggle:focus-visible{
+  outline:2px solid var(--focus-ring);
+  outline-offset:2px;
+}
+.nav-dot{background:var(--surface-3)}
+.add-account{
+  background:var(--accent-tint);
+  border-color:rgba(66,217,149,.22);
+  color:#9cebc1;
+  transition:background .18s var(--motion-standard),border-color .18s var(--motion-standard);
+}
+.add-account:hover{background:rgba(66,217,149,.17);border-color:rgba(66,217,149,.38)}
+.memory-card{
+  background:linear-gradient(145deg,rgba(31,66,49,.56),rgba(27,39,38,.78));
+  border-color:rgba(91,181,132,.2);
+}
+.side-link,.tool-btn,.secondary{
+  background:rgba(255,255,255,.045);
+  border-color:var(--stroke-subtle);
+  color:var(--text-secondary);
+  transition:background .18s var(--motion-standard),border-color .18s var(--motion-standard),color .18s var(--motion-standard);
+}
+.side-link:hover,.tool-btn:hover,.secondary:hover{
+  background:rgba(255,255,255,.075);
+  border-color:var(--stroke-strong);
+  color:var(--text-primary);
+}
+.primary{
+  background:linear-gradient(135deg,#50dfa0,#25b978);
+  box-shadow:0 5px 16px rgba(31,177,111,.18);
+  transition:filter .18s var(--motion-standard),transform .18s var(--motion-standard),box-shadow .18s var(--motion-standard);
+}
+.primary:hover{box-shadow:0 7px 20px rgba(31,177,111,.24)}
+.utility-sidebar{
+  padding:18px 13px 14px;
+}
+.utility-top,.utility-bottom{gap:12px}
+.utility-sidebar .quick-replies-button,.utility-sidebar .memory-card,.utility-sidebar .side-link{
+  border-radius:var(--radius-card);
+}
+.status-pill,.nav-state{font-weight:650;letter-spacing:.01em}
+input,textarea,select{
+  background:var(--surface-0);
+  border-color:var(--stroke-strong);
+  color:var(--text-primary);
+}
+input::placeholder,textarea::placeholder{color:var(--text-tertiary)}
+input:focus,textarea:focus,select:focus{
+  border-color:rgba(66,217,149,.6);
+  box-shadow:0 0 0 3px rgba(66,217,149,.12);
+}
+dialog{
+  background:var(--surface-2);
+  border-color:var(--stroke-strong);
+  box-shadow:0 26px 80px rgba(0,0,0,.48);
+}
+.context-menu{
+  background:rgba(28,37,42,.97);
+  border-color:var(--stroke-strong);
+}
+.rail-toggle{
+  border-color:var(--stroke-strong);
+  background:var(--surface-2);
+  transition:background .18s var(--motion-standard),color .18s var(--motion-standard),border-color .18s var(--motion-standard);
+}
+.rail-toggle:hover{background:var(--surface-3);border-color:rgba(66,217,149,.45)}
+/* Respect reduced motion and avoid animation becoming the source of feedback. */
+@media(prefers-reduced-motion:reduce){
+  button,.nav-item,.rail-toggle,.primary,.add-account{transition:none!important}
+}
+
+/* Light appearance mirrors the same hierarchy without simply inverting colors. */
+html[data-theme="light"]{
+  --surface-0:#f2f5f3;
+  --surface-1:#fbfcfb;
+  --surface-2:#ffffff;
+  --surface-3:#edf3ef;
+  --stroke-subtle:rgba(37,62,47,.10);
+  --stroke-strong:rgba(37,62,47,.16);
+  --text-primary:#1d2a22;
+  --text-secondary:#536158;
+  --text-tertiary:#748178;
+  --accent:#168c56;
+  --accent-hover:#107b49;
+  --accent-tint:rgba(22,140,86,.08);
+  --focus-ring:rgba(22,140,86,.35);
+}
+html[data-theme="light"] .sidebar,
+html[data-theme="light"] .utility-sidebar{background:rgba(251,252,251,.97);border-color:var(--stroke-subtle)}
+html[data-theme="light"] .brand b,
+html[data-theme="light"] .nav-label b,
+html[data-theme="light"] .memory-card-title{color:var(--text-primary)}
+html[data-theme="light"] .brand small,
+html[data-theme="light"] .nav-label small,
+html[data-theme="light"] .memory-card>small{color:var(--text-tertiary)}
+html[data-theme="light"] .nav-item{color:var(--text-secondary)}
+html[data-theme="light"] .nav-item:hover{background:rgba(25,72,44,.045);border-color:var(--stroke-subtle)}
+html[data-theme="light"] .nav-item.active{background:linear-gradient(100deg,#e4f5e9,#f3f8f4);border-color:#c8e4d0;box-shadow:inset 2px 0 #168c56;color:#185d39}
+html[data-theme="light"] .nav-dot{background:#eaf0eb;color:#536158}
+html[data-theme="light"] .add-account{background:#eaf6ee;border-color:#cce7d4;color:#176c40}
+html[data-theme="light"] .memory-card{background:linear-gradient(145deg,#edf8f0,#f6faf7);border-color:#d6e9dc}
+html[data-theme="light"] .side-link,
+html[data-theme="light"] .tool-btn,
+html[data-theme="light"] .secondary{background:#fff;border-color:var(--stroke-subtle);color:var(--text-secondary)}
+html[data-theme="light"] .side-link:hover,
+html[data-theme="light"] .tool-btn:hover,
+html[data-theme="light"] .secondary:hover{background:#f1f6f2;color:var(--text-primary)}
+html[data-theme="light"] input,
+html[data-theme="light"] textarea,
+html[data-theme="light"] select{background:#fff;border-color:var(--stroke-strong);color:var(--text-primary)}
+html[data-theme="light"] dialog{background:#fff;border-color:var(--stroke-strong)}
+html[data-theme="light"] .context-menu{background:rgba(255,255,255,.98);border-color:var(--stroke-strong)}
+html[data-theme="light"] .context-menu button{color:var(--text-primary)}
+html[data-theme="light"] .context-menu button:hover{background:#eaf6ee;color:#176c40}
+html[data-theme="light"] .rail-toggle{background:#fff;border-color:var(--stroke-strong);color:var(--text-secondary)}
