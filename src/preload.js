@@ -21,5 +21,6 @@ contextBridge.exposeInMainWorld('waApp', {
   onAccountsUpdated: (callback) => ipcRenderer.on('accounts:updated', (_event, items) => callback(items)),
   onAccountLoading: (callback) => ipcRenderer.on('account:loading', (_event, data) => callback(data)),
   onAccountError: (callback) => ipcRenderer.on('account:error', (_event, data) => callback(data)),
-  onAccountUnread: (callback) => ipcRenderer.on('account:unread', (_event, data) => callback(data))
+  onAccountUnread: (callback) => ipcRenderer.on('account:unread', (_event, data) => callback(data)),
+  onIncomingMessageForTranslation: (callback) => ipcRenderer.on('translation:incoming-message', (_event, data) => callback(data))
 });
