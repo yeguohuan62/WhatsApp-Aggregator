@@ -5,6 +5,7 @@ const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowed
 const { shouldNotifyUnreadIncrease } = require('./notification-policy');
 const { validateQuickReply, validateQuickReplyList } = require('./quick-replies');
 const { parseAccountProxy } = require('./proxy-config');
+const { buildIncomingMessageObserverScript, parseIncomingMessageConsole } = require('./whatsapp-message-observer');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -399,6 +400,19 @@ function createAccountView(account) {
   view.__waFailed = false;
   installNavigationGuards(view.webContents, account.id);
   installRefreshShortcut(view.webContents);
+  view.webContents.on('did-finish-load', () => {
+    if (view.webContents.isDestroyed() || view.webContents.getURL().startsWith(WA_ORIGIN) === false) return;
+    view.webContents.executeJavaScript(buildIncomingMessageObserverScript()).catch(() => {});
+  });
+  view.webContents.on('console-message', (_event, details) => {
+    const message = parseIncomingMessageConsole(details);
+    if (!message || !managerWindow || managerWindow.isDestroyed()) return;
+    managerWindow.webContents.send('translation:incoming-message', {
+      accountId: account.id,
+      ...message,
+      receivedAt: Date.now()
+    });
+  });
   view.webContents.on('did-start-loading', () => {
     if (managerWindow && !managerWindow.isDestroyed()) {
       managerWindow.webContents.send('account:loading', { id: account.id });
