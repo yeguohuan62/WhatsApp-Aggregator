@@ -24,6 +24,7 @@ test('parses bounded incoming message payloads from the observer marker', () => 
 test('rejects non-observer logs, malformed payloads, and oversized messages', () => {
   assert.equal(parseIncomingMessageConsole({ message: 'ordinary console log' }), null);
   assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + '{bad json' }), null);
-  assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ text: ' '.repeat(10) }) }), null);
+  assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ text: ' '.repeat(10), messageId: 'msg-2' }) }), null);
+  assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ text: 'valid text without a stable id' }) }), null);
   assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ text: 'x'.repeat(5001) }) }), null);
 });
