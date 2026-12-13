@@ -7,6 +7,8 @@ test('observer script only scans incoming WhatsApp message containers', () => {
   assert.match(script, /div\.message-in/);
   assert.match(script, /MutationObserver/);
   assert.match(script, /selectable-text/);
+  assert.match(script, /characterData: true/);
+  assert.match(script, /Establish a baseline without emitting existing chat history/);
   assert.doesNotMatch(script, /div\.message-out/);
 });
 
@@ -26,5 +28,5 @@ test('rejects non-observer logs, malformed payloads, and oversized messages', ()
   assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + '{bad json' }), null);
   assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ text: ' '.repeat(10), messageId: 'msg-2' }) }), null);
   assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ text: 'valid text without a stable id' }) }), null);
-  assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ text: 'x'.repeat(5001) }) }), null);
+  assert.equal(parseIncomingMessageConsole({ message: MESSAGE_MARKER + JSON.stringify({ messageId: 'msg-long', text: 'x'.repeat(5001) }) }), null);
 });
