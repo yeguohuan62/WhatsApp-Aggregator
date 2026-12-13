@@ -233,6 +233,25 @@ window.waApp.onAccountUnread(data => {
   else unreadAccounts.delete(data.id);
   render();
 });
+
+// Incoming-only message capture telemetry. Message bodies remain in the local
+// process and are not rendered in the manager UI or sent to a remote service.
+const observedIncomingByAccount = new Map();
+window.waApp.onIncomingMessageForTranslation(data => {
+  if (!data?.accountId || typeof data.text !== 'string' || !data.text.trim()) return;
+  const next = (observedIncomingByAccount.get(data.accountId) || 0) + 1;
+  observedIncomingByAccount.set(data.accountId, next);
+  const status = $('translationStatus');
+  if (status && data.accountId === activeId) {
+    status.textContent = `已识别 ${next} 条`;
+    status.title = '已捕获收到的文字消息；本地翻译引擎尚未接入';
+  }
+  const hint = $('translationToggleHint');
+  if (hint && data.accountId === activeId && !translationEnabledForUi()) {
+    hint.textContent = '自动翻译已关闭';
+  }
+});
+
 window.waApp.onAccountError(data => {
   if (data.id !== activeId) return;
   $('webPlaceholder').hidden = true;
@@ -470,6 +489,7 @@ loadTheme();
     const saved = localStorage.getItem(KEY);
     if (saved !== null) enabled = saved === 'true';
   } catch {}
+  window.translationEnabledForUi = () => enabled;
   const renderTranslationPreference = () => {
     toggle.setAttribute('aria-checked', String(enabled));
     toggle.title = enabled ? '已开启自动翻译偏好' : '已关闭自动翻译偏好';
