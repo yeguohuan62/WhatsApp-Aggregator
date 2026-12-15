@@ -6,6 +6,7 @@ const { shouldNotifyUnreadIncrease } = require('./notification-policy');
 const { validateQuickReply, validateQuickReplyList } = require('./quick-replies');
 const { parseAccountProxy } = require('./proxy-config');
 const { buildIncomingMessageObserverScript, parseIncomingMessageConsole } = require('./whatsapp-message-observer');
+const { translateSpanishToChinese, buildTranslationInsertScript } = require('./local-translation');
 
 const MAX_ACCOUNTS = 20;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
@@ -602,6 +603,28 @@ ipcMain.handle('ui:dialog-close', (event) => {
 ipcMain.handle('accounts:list', (event) => {
   assertTrustedManager(event);
   return readAccounts();
+});
+
+ipcMain.handle('translation:translate', async (event, payload) => {
+  assertTrustedManager(event);
+  const accountId = String(payload?.accountId || '');
+  const messageId = String(payload?.messageId || '');
+  const text = String(payload?.text || '').trim();
+  if (!isValidAccountId(accountId) || !messageId || messageId.length > 256 || !text || text.length > 5000) {
+    throw new Error('翻译请求参数无效');
+  }
+  if (!readAccounts().some(item => item.id === accountId)) throw new Error('账号不存在');
+  const translated = await translateSpanishToChinese({ text, userDataPath: app.getPath('userData') });
+  const view = accountViews.get(accountId);
+  const win = accountWindows.get(accountId);
+  const contents = view && !view.webContents.isDestroyed() ? view.webContents :
+    (win && !win.isDestroyed() ? win.webContents : null);
+  if (!contents || contents.isCrashed() || new URL(contents.getURL()).origin !== WA_ORIGIN) {
+    throw new Error('原 WhatsApp 消息页面已关闭，无法显示译文');
+  }
+  const inserted = await contents.executeJavaScript(buildTranslationInsertScript(messageId, translated));
+  if (!inserted) throw new Error('已完成翻译，但暂时找不到对应消息；请稍后重试');
+  return { translation: translated };
 });
 ipcMain.handle('accounts:reorder', (event, orderedIds) => {
   assertTrustedManager(event);
