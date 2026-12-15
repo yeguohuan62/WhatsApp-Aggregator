@@ -601,6 +601,25 @@ ipcMain.handle('ui:dialog-close', (event) => {
   return true;
 });
 
+ipcMain.handle('accounts:show-context-menu', (event, payload) => {
+  assertTrustedManager(event);
+  const id = String(payload?.id || '');
+  if (!isValidAccountId(id) || !readAccounts().some(item => item.id === id)) throw new Error('找不到该账号');
+  const x = Number(payload?.x);
+  const y = Number(payload?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('右键菜单位置无效');
+  const menu = Menu.buildFromTemplate([
+    { label: '刷新页面', click: () => managerWindow?.webContents.send('account:context-action', { id, action: 'refresh' }) },
+    { label: '在独立窗口打开', click: () => managerWindow?.webContents.send('account:context-action', { id, action: 'open-window' }) },
+    { label: '编辑账号', click: () => managerWindow?.webContents.send('account:context-action', { id, action: 'edit' }) },
+    { type: 'separator' },
+    { label: '删除账号', click: () => managerWindow?.webContents.send('account:context-action', { id, action: 'delete' }) },
+    { label: '清除登录数据', click: () => managerWindow?.webContents.send('account:context-action', { id, action: 'clear-session' }) }
+  ]);
+  menu.popup({ window: managerWindow, x: Math.round(x), y: Math.round(y) });
+  return true;
+});
+
 ipcMain.handle('accounts:list', (event) => {
   assertTrustedManager(event);
   return readAccounts();
