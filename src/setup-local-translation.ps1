@@ -1,5 +1,4 @@
-$paramLine = "param([Parameter(Mandatory=`$true)][string]`$UserDataPath)"
-Invoke-Expression $paramLine
+param([Parameter(Mandatory=$true)][string]$UserDataPath)
 $ErrorActionPreference = "Stop"
 $Root = Join-Path $UserDataPath "translation"
 $Venv = Join-Path $Root "venv"
