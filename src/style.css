@@ -1323,3 +1323,8 @@ html[data-theme="light"] .translation-card{background:linear-gradient(155deg,#ed
 html[data-theme="light"] .translation-icon{background:#e2f5e9;color:#176c40;border-color:#cde8d7}
 html[data-theme="light"] .translation-heading b,html[data-theme="light"] .translation-setting-row b{color:#1d2a22}
 html[data-theme="light"] .translation-heading small,html[data-theme="light"] .translation-description,html[data-theme="light"] .translation-setting-row small,html[data-theme="light"] .translation-local-note{color:#64736a}
+
+
+.translation-install{width:100%;justify-content:center;font-size:11px;padding:8px 10px}
+.translation-install:disabled{opacity:.6;cursor:wait}
+.zq-translation-result{font-family:inherit}
