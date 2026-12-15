@@ -1,5 +1,7 @@
+$paramLine = "param([Parameter(Mandatory=`$true)][string]`$UserDataPath)"
+Invoke-Expression $paramLine
 $ErrorActionPreference = "Stop"
-$Root = Join-Path $env:LOCALAPPDATA "ZhuoziqiangWhatsApp\translation"
+$Root = Join-Path $UserDataPath "translation"
 $Venv = Join-Path $Root "venv"
 $Python = Join-Path $Venv "Scripts\python.exe"
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
