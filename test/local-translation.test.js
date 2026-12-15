@@ -4,7 +4,7 @@ const { buildTranslationInsertScript, translateSpanishToChinese, pythonExecutabl
 
 test('translation insertion uses textContent and targets incoming message nodes', () => {
   const script = buildTranslationInsertScript('msg-1', '<img src=x onerror=alert(1)>');
-  assert.match(script, /div\\.message-in/);
+  assert.ok(script.includes('div.message-in'));
   assert.match(script, /textContent/);
   assert.match(script, /zq-translation-result/);
   assert.doesNotMatch(script, /innerHTML/);
