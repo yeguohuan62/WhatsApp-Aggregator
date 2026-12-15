@@ -1,0 +1,49 @@
+'use strict';
+
+const { execFile } = require('node:child_process');
+const path = require('node:path');
+const fs = require('node:fs');
+
+function pythonExecutable(userDataPath) {
+  const candidate = path.join(userDataPath, 'translation', 'venv', 'Scripts', 'python.exe');
+  return fs.existsSync(candidate) ? candidate : null;
+}
+
+function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
+  return new Promise((resolve, reject) => {
+    if (typeof text !== 'string' || !text.trim() || text.length > 5000) { reject(new Error('待翻译消息无效')); return; }
+    const python = pythonExecutable(userDataPath);
+    if (!python) { reject(new Error('本地翻译引擎尚未安装。请先运行 scripts/setup-local-translation.ps1。')); return; }
+    const worker = path.join(__dirname, 'local-translation-worker.py');
+    const child = execFile(python, [worker], { windowsHide: true, timeout: timeoutMs, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
+      let result;
+      try { result = JSON.parse(String(stdout || '').trim()); }
+      catch { reject(new Error(error && error.killed ? '本地翻译超时' : '本地翻译进程异常：' + String(stderr || (error && error.message) || '无有效输出').slice(0, 300))); return; }
+      if (error || !result.ok || typeof result.translation !== 'string') { reject(new Error(result.error || (error && error.message) || '本地翻译失败')); return; }
+      resolve(result.translation);
+    });
+    child.stdin.end(JSON.stringify({ text }));
+  });
+}
+
+function buildTranslationInsertScript(messageId, translation) {
+  const idLiteral = JSON.stringify(messageId);
+  const translationLiteral = JSON.stringify(translation);
+  return '(() => {' +
+    'const messageId = ' + idLiteral + ';' +
+    'const translation = ' + translationLiteral + ';' +
+    'const nodes = Array.from(document.querySelectorAll("div.message-in"));' +
+    'const message = nodes.find(node => { const idNode = node.closest("[data-id]") || node.querySelector("[data-id]"); return idNode && idNode.getAttribute("data-id") === messageId; });' +
+    'if (!message) return false;' +
+    'let panel = message.querySelector(":scope > .zq-translation-result");' +
+    'if (!panel) {' +
+      'panel = document.createElement("div"); panel.className = "zq-translation-result";' +
+      'panel.style.cssText = "margin:6px 0 0;padding:7px 9px;border-top:1px solid rgba(120,140,130,.22);font-size:12px;line-height:1.55;color:#a8e6c0;white-space:pre-wrap;overflow-wrap:anywhere;";' +
+      'const label = document.createElement("div"); label.textContent = "中文翻译"; label.style.cssText = "font-size:10px;font-weight:650;opacity:.75;margin-bottom:3px;";' +
+      'const body = document.createElement("div"); body.className = "zq-translation-text"; panel.append(label, body); message.appendChild(panel);' +
+    '}' +
+    'panel.querySelector(".zq-translation-text").textContent = translation; return true;' +
+  '})()';
+}
+
+module.exports = { pythonExecutable, translateSpanishToChinese, buildTranslationInsertScript };
