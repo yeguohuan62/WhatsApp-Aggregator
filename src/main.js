@@ -613,7 +613,7 @@ ipcMain.handle('translation:setup', async (event) => {
   const scriptPath = path.join(targetDir, 'setup-local-translation.ps1');
   fs.copyFileSync(path.join(__dirname, 'setup-local-translation.ps1'), scriptPath);
   return new Promise((resolve, reject) => {
-    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, '-UserDataPath', app.getPath('userData')], {
       windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 2 * 1024 * 1024
     }, (error, stdout, stderr) => {
       if (error) {
