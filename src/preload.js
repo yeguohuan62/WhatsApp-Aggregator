@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('waApp', {
   listAccounts: () => ipcRenderer.invoke('accounts:list'),
+  showAccountContextMenu: (payload) => ipcRenderer.invoke('accounts:show-context-menu', payload),
   translateIncomingMessage: (payload) => ipcRenderer.invoke('translation:translate', payload),
   setupLocalTranslation: () => ipcRenderer.invoke('translation:setup'),
   reorderAccounts: (ids) => ipcRenderer.invoke('accounts:reorder', ids),
@@ -21,6 +22,7 @@ contextBridge.exposeInMainWorld('waApp', {
   dialogOpen: () => ipcRenderer.invoke('ui:dialog-open'),
   dialogClose: () => ipcRenderer.invoke('ui:dialog-close'),
   onAccountsUpdated: (callback) => ipcRenderer.on('accounts:updated', (_event, items) => callback(items)),
+  onAccountContextAction: (callback) => ipcRenderer.on('account:context-action', (_event, data) => callback(data)),
   onAccountLoading: (callback) => ipcRenderer.on('account:loading', (_event, data) => callback(data)),
   onAccountError: (callback) => ipcRenderer.on('account:error', (_event, data) => callback(data)),
   onAccountUnread: (callback) => ipcRenderer.on('account:unread', (_event, data) => callback(data)),
