@@ -118,14 +118,15 @@ $('contextDelete').addEventListener('click', async () => {
   const accepted = confirm(`确定删除账号“${account.name}”吗？删除后会关闭该账号的所有窗口、移除账号记录，并永久清除该账号的 WhatsApp 登录数据（Cookie、缓存和本地会话）。下次添加该账号时需要重新扫码登录。此操作无法撤销。`);
   if (!accepted) return;
   try {
-    await window.waApp.deleteAccount(id);
+    const updatedAccounts = await window.waApp.deleteAccount(id);
+    accounts = Array.isArray(updatedAccounts) ? updatedAccounts : await window.waApp.listAccounts();
     if (activeId === id) {
       activeId = null;
       $('welcome').hidden = false;
       $('webPlaceholder').hidden = true;
       $('errorBox').hidden = true;
     }
-    await reload();
+    render();
     setStatus('账号及 WhatsApp 登录数据已删除');
   } catch (error) {
     alert(error.message || '删除账号失败');
