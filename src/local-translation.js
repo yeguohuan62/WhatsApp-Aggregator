@@ -17,7 +17,7 @@ function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
     const runtimeDir = path.join(userDataPath, 'translation');
     fs.mkdirSync(runtimeDir, { recursive: true });
     const worker = path.join(runtimeDir, 'local-translation-worker.py');
-    if (!fs.existsSync(worker)) fs.copyFileSync(path.join(__dirname, 'local-translation-worker.py'), worker);
+    fs.copyFileSync(path.join(__dirname, 'local-translation-worker.py'), worker);
     const child = execFile(python, [worker], { windowsHide: true, timeout: timeoutMs, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
       let result;
       try { result = JSON.parse(String(stdout || '').trim()); }
