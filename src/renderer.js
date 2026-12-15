@@ -25,14 +25,14 @@ function render() {
       if (dragJustEnded) { dragJustEnded = false; return; }
       selectAccount(btn.dataset.id);
     });
-    btn.addEventListener('contextmenu', event => {
+    btn.addEventListener('contextmenu', async event => {
       event.preventDefault();
-      const menu = $('accountContextMenu');
-      menu.dataset.accountId = btn.dataset.id;
-      menu.hidden = false;
-      const width = 190, height = 166;
-      menu.style.left = Math.min(event.clientX, window.innerWidth - width - 8) + 'px';
-      menu.style.top = Math.min(event.clientY, window.innerHeight - height - 8) + 'px';
+      $('accountContextMenu').hidden = true;
+      try {
+        await window.waApp.showAccountContextMenu({ id: btn.dataset.id, x: event.clientX, y: event.clientY });
+      } catch (error) {
+        alert(error.message || '无法打开账号菜单');
+      }
     });
     btn.addEventListener('dragstart', event => {
       draggedAccountId = btn.dataset.id;
@@ -222,6 +222,14 @@ $('accountForm').addEventListener('submit', async (e) => {
 });
 $('openDataBtn').addEventListener('click', () => window.waApp.openData());
 window.waApp.onAccountsUpdated(items => { accounts = items; render(); });
+window.waApp.onAccountContextAction(data => {
+  if (!data?.id || !data?.action) return;
+  const menu = $('accountContextMenu');
+  menu.dataset.accountId = data.id;
+  const buttons = { refresh: 'contextRefresh', 'open-window': 'contextOpenWindow', edit: 'contextEdit', delete: 'contextDelete', 'clear-session': 'contextClearSession' };
+  const buttonId = buttons[data.action];
+  if (buttonId) $(buttonId).click();
+});
 window.waApp.onAccountLoading(data => {
   if (data.id !== activeId) return;
   $('webPlaceholder').hidden = true;
