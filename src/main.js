@@ -1,5 +1,6 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, Notification, clipboard } = require('electron');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut } = require('./security');
 const { shouldNotifyUnreadIncrease } = require('./notification-policy');
@@ -603,6 +604,25 @@ ipcMain.handle('ui:dialog-close', (event) => {
 ipcMain.handle('accounts:list', (event) => {
   assertTrustedManager(event);
   return readAccounts();
+});
+
+ipcMain.handle('translation:setup', async (event) => {
+  assertTrustedManager(event);
+  const targetDir = path.join(app.getPath('userData'), 'translation');
+  fs.mkdirSync(targetDir, { recursive: true });
+  const scriptPath = path.join(targetDir, 'setup-local-translation.ps1');
+  fs.copyFileSync(path.join(__dirname, 'setup-local-translation.ps1'), scriptPath);
+  return new Promise((resolve, reject) => {
+    execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath], {
+      windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 2 * 1024 * 1024
+    }, (error, stdout, stderr) => {
+      if (error) {
+        reject(new Error(String(stderr || stdout || error.message).trim().slice(0, 1200)));
+        return;
+      }
+      resolve({ message: String(stdout || '本地翻译引擎安装完成').trim() });
+    });
+  });
 });
 
 ipcMain.handle('translation:translate', async (event, payload) => {
