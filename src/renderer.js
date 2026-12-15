@@ -237,6 +237,26 @@ window.waApp.onAccountUnread(data => {
 // Incoming-only message capture telemetry. Message bodies remain in the local
 // process and are not rendered in the manager UI or sent to a remote service.
 const observedIncomingByAccount = new Map();
+$('installTranslationEngine').addEventListener('click', async () => {
+  const button = $('installTranslationEngine');
+  const status = $('translationStatus');
+  button.disabled = true;
+  button.textContent = '正在安装…';
+  if (status) status.textContent = '准备本地模型';
+  try {
+    const result = await window.waApp.setupLocalTranslation();
+    button.textContent = '本地引擎已安装';
+    if (status) status.textContent = '离线翻译就绪';
+    if (result?.message) button.title = result.message;
+  } catch (error) {
+    button.textContent = '重新安装本地翻译引擎';
+    if (status) status.textContent = '安装失败';
+    alert(error.message || '安装本地翻译引擎失败');
+  } finally {
+    button.disabled = false;
+  }
+});
+
 window.waApp.onIncomingMessageForTranslation(async data => {
   if (!data?.accountId || typeof data.text !== 'string' || !data.text.trim()) return;
   const next = (observedIncomingByAccount.get(data.accountId) || 0) + 1;
