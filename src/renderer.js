@@ -237,18 +237,26 @@ window.waApp.onAccountUnread(data => {
 // Incoming-only message capture telemetry. Message bodies remain in the local
 // process and are not rendered in the manager UI or sent to a remote service.
 const observedIncomingByAccount = new Map();
-window.waApp.onIncomingMessageForTranslation(data => {
+window.waApp.onIncomingMessageForTranslation(async data => {
   if (!data?.accountId || typeof data.text !== 'string' || !data.text.trim()) return;
   const next = (observedIncomingByAccount.get(data.accountId) || 0) + 1;
   observedIncomingByAccount.set(data.accountId, next);
   const status = $('translationStatus');
-  if (status && data.accountId === activeId) {
-    status.textContent = `已识别 ${next} 条`;
-    status.title = '已捕获收到的文字消息；本地翻译引擎尚未接入';
-  }
-  const hint = $('translationToggleHint');
-  if (hint && data.accountId === activeId && !translationEnabledForUi()) {
-    hint.textContent = '自动翻译已关闭';
+  if (status && data.accountId === activeId) status.textContent = `已识别 ${next} 条`;
+  if (!translationEnabledForUi()) return;
+  if (status && data.accountId === activeId) status.textContent = '正在本地翻译…';
+  try {
+    await window.waApp.translateIncomingMessage({
+      accountId: data.accountId,
+      messageId: data.messageId,
+      text: data.text
+    });
+    if (status && data.accountId === activeId) status.textContent = `已翻译 ${next} 条`;
+  } catch (error) {
+    if (status && data.accountId === activeId) {
+      status.textContent = '翻译未完成';
+      status.title = error.message || '本地翻译失败';
+    }
   }
 });
 
