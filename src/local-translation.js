@@ -14,7 +14,10 @@ function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
     if (typeof text !== 'string' || !text.trim() || text.length > 5000) { reject(new Error('待翻译消息无效')); return; }
     const python = pythonExecutable(userDataPath);
     if (!python) { reject(new Error('本地翻译引擎尚未安装。请先运行 scripts/setup-local-translation.ps1。')); return; }
-    const worker = path.join(__dirname, 'local-translation-worker.py');
+    const runtimeDir = path.join(userDataPath, 'translation');
+    fs.mkdirSync(runtimeDir, { recursive: true });
+    const worker = path.join(runtimeDir, 'local-translation-worker.py');
+    if (!fs.existsSync(worker)) fs.copyFileSync(path.join(__dirname, 'local-translation-worker.py'), worker);
     const child = execFile(python, [worker], { windowsHide: true, timeout: timeoutMs, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
       let result;
       try { result = JSON.parse(String(stdout || '').trim()); }
