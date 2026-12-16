@@ -514,8 +514,7 @@ loadTheme();
 
 
 // Argentina Spanish → Chinese translation preference.
-// This preference is persisted locally. The translation engine is intentionally
-// reported as pending until an offline model and message-render integration are installed.
+// This preference is persisted locally and controls translation of newly received messages.
 (() => {
   const KEY = 'wa-argentina-translation-enabled';
   const toggle = $('translationToggle');
@@ -530,7 +529,7 @@ loadTheme();
   const renderTranslationPreference = () => {
     toggle.setAttribute('aria-checked', String(enabled));
     toggle.title = enabled ? '已开启自动翻译偏好' : '已关闭自动翻译偏好';
-    if (hint) hint.textContent = enabled ? '引擎接入后自动翻译新收到的消息' : '已关闭自动翻译偏好';
+    if (hint) hint.textContent = enabled ? '已开启：新收到的消息将自动显示中文翻译' : '已关闭自动翻译偏好';
   };
   toggle.addEventListener('click', () => {
     enabled = !enabled;
