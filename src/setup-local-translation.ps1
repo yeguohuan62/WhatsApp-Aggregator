@@ -5,14 +5,24 @@ $Venv = Join-Path $Root "venv"
 $Python = Join-Path $Venv "Scripts\python.exe"
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
+$BasePython = $null
 $Launcher = Get-Command py -ErrorAction SilentlyContinue
 if ($Launcher) {
-  & py -3.11 -m venv $Venv
-} else {
-  $PythonCommand = Get-Command python -ErrorAction SilentlyContinue
-  if (-not $PythonCommand) { throw "需要先安装 Python 3.11（64位），然后重新运行本脚本。" }
-  & python -m venv $Venv
+  $Candidate = & py -3.11 -c "import sys; print(sys.executable)" 2>$null
+  if ($LASTEXITCODE -eq 0 -and $Candidate -and (Test-Path $Candidate)) { $BasePython = $Candidate.Trim() }
 }
+if (-not $BasePython) {
+  $PythonCommand = Get-Command python -ErrorAction SilentlyContinue
+  if ($PythonCommand) { $BasePython = $PythonCommand.Source }
+}
+if (-not $BasePython) { throw "未找到 Python 3.11（64位）。请安装 Python 3.11 后重新运行本脚本。" }
+
+$VersionCheck = & $BasePython -c "import sys,struct; print(str(sys.version_info.major)+'.'+str(sys.version_info.minor)+'|'+str(struct.calcsize('P')*8))"
+if ($LASTEXITCODE -ne 0 -or $VersionCheck.Trim() -ne "3.11|64") {
+  throw "本地翻译需要 Python 3.11（64位）。当前检测到：$VersionCheck。请安装正确版本后重试。"
+}
+
+& $BasePython -m venv $Venv
 if ($LASTEXITCODE -ne 0) { throw "创建本地翻译环境失败。" }
 
 & $Python -m pip install --upgrade pip
