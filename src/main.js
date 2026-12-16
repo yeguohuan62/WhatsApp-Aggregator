@@ -28,6 +28,14 @@ let lastGlobalNotificationAt = Number.NEGATIVE_INFINITY;
 const GLOBAL_NOTIFICATION_THROTTLE_MS = 8000;
 const ACCOUNT_NOTIFICATION_THROTTLE_MS = 12000;
 
+function isDestroyedSafely(target) {
+  if (!target || typeof target.isDestroyed !== 'function') return true;
+  try { return target.isDestroyed(); } catch { return true; }
+}
+function getLiveWebContents(owner) {
+  const contents = owner && owner.webContents;
+  return contents && !isDestroyedSafely(contents) ? contents : null;
+}
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
 }
