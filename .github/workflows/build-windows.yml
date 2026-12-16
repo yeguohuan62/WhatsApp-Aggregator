@@ -71,12 +71,38 @@ jobs:
         run: |
           $scanCommand = Get-Command Start-MpScan -ErrorAction SilentlyContinue
           if (-not $scanCommand) { throw 'Microsoft Defender scan cmdlets are unavailable on this runner.' }
-          Update-MpSignature
+          # Signature updates can fail transiently on hosted Windows runners (RPC service hiccups).
+          # Retry updates, but still run Defender with the signatures already installed on the runner.
+          $signatureUpdated = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+              Update-MpSignature -ErrorAction Stop
+              $signatureUpdated = $true
+              break
+            } catch {
+              Write-Warning "Defender signature update attempt $attempt failed: $($_.Exception.Message)"
+              if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+            }
+          }
+          if (-not $signatureUpdated) {
+            Write-Warning 'Could not refresh Defender signatures; continuing scan with the runner existing signatures.'
+          }
           $scanStart = Get-Date
           $files = Get-ChildItem -Path dist -Filter *.exe
           foreach ($file in $files) {
             Write-Host "Scanning $($file.Name) with Microsoft Defender..."
-            Start-MpScan -ScanType CustomScan -ScanPath $file.FullName
+            $scanSucceeded = $false
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+              try {
+                Start-MpScan -ScanType CustomScan -ScanPath $file.FullName -ErrorAction Stop
+                $scanSucceeded = $true
+                break
+              } catch {
+                Write-Warning "Defender scan attempt $attempt failed: $($_.Exception.Message)"
+                if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
+              }
+            }
+            if (-not $scanSucceeded) { throw "Microsoft Defender could not scan $($file.Name) after 3 attempts." }
           }
           $detections = Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {
             $_.InitialDetectionTime -ge $scanStart -and ($_.Resources -join ';') -match 'dist|WhatsApp-Aggregator'
