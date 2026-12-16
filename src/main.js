@@ -301,20 +301,22 @@ function configureWhatsAppSession(ses) {
 async function clearAccountSession(id) {
   const partition = accountPartition(id);
   const win = accountWindows.get(id);
-  if (win && !win.isDestroyed()) {
+  if (win && !isDestroyedSafely(win)) {
+    if (typeof win.destroy !== 'function') throw new Error('账号窗口对象已失效，登录数据未清理');
     win.destroy();
-    if (!win.isDestroyed()) throw new Error('账号窗口未能关闭，登录数据未清理');
+    if (!isDestroyedSafely(win)) throw new Error('账号窗口未能关闭，登录数据未清理');
   }
   accountWindows.delete(id);
 
   const view = accountViews.get(id);
   if (view) {
-    if (managerWindow && !managerWindow.isDestroyed()) {
+    if (managerWindow && !isDestroyedSafely(managerWindow) && managerWindow.contentView) {
       try { managerWindow.contentView.removeChildView(view); } catch {}
     }
-    if (!view.webContents.isDestroyed()) {
-      view.webContents.destroy();
-      if (!view.webContents.isDestroyed()) throw new Error('账号页面未能关闭，登录数据未清理');
+    const contents = getLiveWebContents(view);
+    if (contents) {
+      contents.destroy();
+      if (!isDestroyedSafely(contents)) throw new Error('账号页面未能关闭，登录数据未清理');
     }
     accountViews.delete(id);
   }
@@ -463,8 +465,9 @@ function createAccountView(account) {
 }
 function showAccountView(account) {
   clearUnreadState(account.id);
-  if (!managerWindow || managerWindow.isDestroyed()) return;
-  if (activeAccountId === account.id && activeView && !activeView.__waFailed && !activeView.webContents.isCrashed()) {
+  if (!managerWindow || isDestroyedSafely(managerWindow)) return;
+  const activeContents = getLiveWebContents(activeView);
+  if (activeAccountId === account.id && activeView && !activeView.__waFailed && activeContents && !activeContents.isCrashed()) {
     managerWindow.focus();
     return;
   }
@@ -474,7 +477,8 @@ function showAccountView(account) {
   detachActiveView();
 
   let view = accountViews.get(account.id);
-  if (view && (view.__waFailed || view.webContents.isDestroyed() || view.webContents.isCrashed())) {
+  const existingContents = getLiveWebContents(view);
+  if (view && (view.__waFailed || !existingContents || existingContents.isCrashed())) {
     disposeAccountView(account.id);
     view = null;
   }
