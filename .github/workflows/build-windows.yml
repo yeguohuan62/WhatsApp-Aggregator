@@ -122,4 +122,15 @@ jobs:
         run: |
           $files = @(Get-ChildItem -Path dist -File | Where-Object { $_.Extension -eq '.exe' -or $_.Name.EndsWith('.sha256') })
           if ($files.Count -lt 2) { throw 'Installer and SHA256 checksum are required.' }
-          gh release create $env:RELEASE_TAG @($files.FullName) --repo $env:GH_REPO --title "Windows build $env:GITHUB_RUN_NUMBER" --notes "Automated Windows installer. SHA256 checksum included. Source commit: $env:GITHUB_SHA" --prerelease
+          $builtCommit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $builtCommit -cne $env:GITHUB_SHA) { throw 'Checkout SHA does not match the workflow source commit.' }
+
+          # Create the tag atomically. An existing tag must never be moved or reused.
+          gh api --method POST "repos/$env:GH_REPO/git/refs" -f "ref=refs/tags/$env:RELEASE_TAG" -f "sha=$builtCommit" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create the build tag. Existing tags are left untouched; start a fresh workflow run if needed.' }
+
+          $tagCommit = gh api "repos/$env:GH_REPO/git/ref/tags/$env:RELEASE_TAG" --jq '.object.sha'
+          if ($LASTEXITCODE -ne 0 -or $tagCommit -cne $builtCommit) { throw 'Build tag does not resolve to the checkout SHA. Nothing was uploaded.' }
+
+          gh release create $env:RELEASE_TAG @($files.FullName) --repo $env:GH_REPO --verify-tag --title "Windows build $env:GITHUB_RUN_NUMBER" --notes "Automated Windows installer. SHA256 checksum included. Source commit: $builtCommit" --prerelease
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub prerelease publication failed.' }
