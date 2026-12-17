@@ -650,7 +650,9 @@ ipcMain.handle('translation:setup', async (event) => {
       windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 2 * 1024 * 1024
     }, (error, stdout, stderr) => {
       if (error) {
-        reject(new Error(String(stderr || stdout || error.message).trim().slice(0, 1200)));
+        const details = [stderr, stdout, error.message, error.code ? '退出代码：' + error.code : '']
+          .filter(Boolean).join('\n').trim().slice(0, 2400);
+        reject(new Error(details || '本地翻译引擎安装失败，请检查网络连接后重试。'));
         return;
       }
       resolve({ message: String(stdout || '本地翻译引擎安装完成').trim() });
