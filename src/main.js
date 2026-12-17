@@ -419,7 +419,7 @@ function createAccountView(account) {
   });
   view.webContents.on('console-message', (_event, details) => {
     const message = parseIncomingMessageConsole(details);
-    if (!message || !managerWindow || managerWindow.isDestroyed()) return;
+    if (!message || isDestroyedSafely(managerWindow) || isDestroyedSafely(managerWindow?.webContents)) return;
     managerWindow.webContents.send('translation:incoming-message', {
       accountId: account.id,
       ...message,
