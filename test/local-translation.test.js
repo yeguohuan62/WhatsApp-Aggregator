@@ -23,3 +23,11 @@ test('local translator rejects invalid input before checking local model install
 test('python executable is absent when app-local virtual environment is absent', () => {
   assert.equal(pythonExecutable('/definitely/missing/path'), null);
 });
+
+test('offline translation follows the installed Spanish-English-Chinese model chain', () => {
+  const fs = require('node:fs');
+  const worker = fs.readFileSync(require.resolve('../src/local-translation-worker.py'), 'utf8');
+  assert.match(worker, /translate\(text, "es", "en"\)/);
+  assert.match(worker, /translate\(english, "en", "zh"\)/);
+  assert.doesNotMatch(worker, /translate\(text, "es", "zh"\)/);
+});
