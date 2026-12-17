@@ -173,7 +173,7 @@ function accountPartition(id) {
   return createAccountPartition(id);
 }
 function assertTrustedManager(event) {
-  if (!managerWindow || managerWindow.isDestroyed() || event.sender !== managerWindow.webContents) {
+  if (isDestroyedSafely(managerWindow) || isDestroyedSafely(managerWindow?.webContents) || event.sender !== managerWindow.webContents) {
     throw new Error('拒绝来自非管理窗口的 IPC 请求');
   }
   if (!isTrustedManagerUrl(event.senderFrame?.url || '', path.join(__dirname, 'index.html'))) {
@@ -191,12 +191,12 @@ function installRefreshShortcut(webContents, getTarget = () => webContents) {
     if (!isRefreshShortcut(input)) return;
     event.preventDefault();
     const target = getTarget();
-    if (!target || target.isDestroyed() || target.isCrashed()) return;
+    if (isDestroyedSafely(target) || target.isCrashed()) return;
     target.reload();
   });
 }
 function refreshAccountPage(webContents, accountId) {
-  if (!webContents || webContents.isDestroyed() || webContents.isCrashed()) {
+  if (isDestroyedSafely(webContents) || webContents.isCrashed()) {
     throw new Error('当前账号页面不可用，请重新选择账号');
   }
   webContents.reload();
@@ -204,7 +204,7 @@ function refreshAccountPage(webContents, accountId) {
 }
 
 function sendUnreadState(id, count) {
-  if (!managerWindow || managerWindow.isDestroyed() || managerWindow.webContents.isDestroyed()) return;
+  if (isDestroyedSafely(managerWindow) || isDestroyedSafely(managerWindow?.webContents)) return;
   const previousCount = lastUnreadCounts.get(id);
   lastUnreadCounts.set(id, count);
   managerWindow.webContents.send('account:unread', { id, count, unread: count > 0 });
@@ -214,7 +214,7 @@ function sendUnreadState(id, count) {
   if (previousCount === undefined || !Notification.isSupported()) return;
   const accountWindow = accountWindows.get(id);
   const isActive = activeAccountId === id ||
-    (accountWindow && !accountWindow.isDestroyed() && accountWindow.isFocused());
+    (!isDestroyedSafely(accountWindow) && accountWindow.isFocused());
   const now = Date.now();
   if (!shouldNotifyUnreadIncrease({
     previousCount,
@@ -240,7 +240,7 @@ function sendUnreadState(id, count) {
     const current = readAccounts().find(item => item.id === id);
     if (!current) return;
     const existing = accountWindows.get(id);
-    if (existing && !existing.isDestroyed()) {
+    if (!isDestroyedSafely(existing)) {
       if (existing.isMinimized()) existing.restore();
       existing.focus();
     } else {
@@ -342,7 +342,7 @@ async function clearAccountSession(id) {
   return true;
 }
 function sendAccounts() {
-  if (managerWindow && !managerWindow.isDestroyed()) {
+  if (!isDestroyedSafely(managerWindow)) {
     managerWindow.webContents.send('accounts:updated', readAccounts());
   }
 }
@@ -360,7 +360,7 @@ function contentBounds() {
   };
 }
 function detachActiveView() {
-  if (!activeView || !managerWindow || managerWindow.isDestroyed()) return;
+  if (!activeView || isDestroyedSafely(managerWindow)) return;
   try {
     managerWindow.contentView.removeChildView(activeView);
   } catch {}
@@ -369,7 +369,7 @@ function disposeAccountView(id) {
   const view = accountViews.get(id);
   if (!view) return;
   try {
-    if (managerWindow && !managerWindow.isDestroyed()) {
+    if (!isDestroyedSafely(managerWindow)) {
       managerWindow.contentView.removeChildView(view);
     }
     view.webContents.close();
@@ -382,7 +382,7 @@ function disposeAccountView(id) {
   }
 }
 function updateActiveViewBounds() {
-  if (activeView && managerWindow && !managerWindow.isDestroyed() && !activeViewDetachedForDialog) {
+  if (activeView && !isDestroyedSafely(managerWindow) && !activeViewDetachedForDialog) {
     activeView.setBounds(contentBounds());
   }
 }
@@ -413,7 +413,8 @@ function createAccountView(account) {
   installNavigationGuards(view.webContents, account.id);
   installRefreshShortcut(view.webContents);
   view.webContents.on('did-finish-load', () => {
-    if (view.webContents.isDestroyed() || view.webContents.getURL().startsWith(WA_ORIGIN) === false) return;
+    const contents = getLiveWebContents(view);
+    if (!contents || contents.getURL().startsWith(WA_ORIGIN) === false) return;
     view.webContents.executeJavaScript(buildIncomingMessageObserverScript()).catch(() => {});
   });
   view.webContents.on('console-message', (_event, details) => {
@@ -426,14 +427,14 @@ function createAccountView(account) {
     });
   });
   view.webContents.on('did-start-loading', () => {
-    if (managerWindow && !managerWindow.isDestroyed()) {
+    if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:loading', { id: account.id });
     }
   });
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     view.__waFailed = true;
-    if (managerWindow && !managerWindow.isDestroyed()) {
+    if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:error', {
         id: account.id,
         message: `WhatsApp 页面加载失败（${errorDescription}）。再次点击账号可重试。`
@@ -443,7 +444,7 @@ function createAccountView(account) {
   view.webContents.on('render-process-gone', (_event, details) => {
     view.__waFailed = true;
     disposeAccountView(account.id);
-    if (managerWindow && !managerWindow.isDestroyed()) {
+    if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:error', {
         id: account.id,
         message: `WhatsApp 页面进程已退出（${details.reason}）。再次点击账号可重新加载。`
@@ -452,12 +453,13 @@ function createAccountView(account) {
   });
   accountViews.set(account.id, view);
   applyAccountProxy(ses, account).then(() => {
-    if (!view.webContents.isDestroyed()) return view.webContents.loadURL(WA_URL);
+    const contents = getLiveWebContents(view);
+    if (contents) return contents.loadURL(WA_URL);
   }).then(() => {
     view.__waFailed = false;
   }).catch((error) => {
     view.__waFailed = true;
-    if (managerWindow && !managerWindow.isDestroyed()) {
+    if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:error', { id: account.id, message: `账号代理或页面加载失败：${error.message}` });
     }
   });
@@ -498,7 +500,7 @@ function showAccountView(account) {
 function openAccountWindow(account) {
   clearUnreadState(account.id);
   const existing = accountWindows.get(account.id);
-  if (existing && !existing.isDestroyed()) {
+  if (!isDestroyedSafely(existing)) {
     if (existing.isMinimized()) existing.restore();
     existing.focus();
     return existing;
@@ -531,7 +533,7 @@ function openAccountWindow(account) {
   installNavigationGuards(win.webContents, account.id);
   installRefreshShortcut(win.webContents);
   win.webContents.on('did-stop-loading', () => {
-    if (!win.isDestroyed()) win.setTitle(`WhatsApp — ${account.name}`);
+    if (!isDestroyedSafely(win)) win.setTitle(`WhatsApp — ${account.name}`);
   });
   win.on('closed', () => {
     if (accountWindows.get(account.id) === win) accountWindows.delete(account.id);
@@ -539,9 +541,9 @@ function openAccountWindow(account) {
 
   accountWindows.set(account.id, win);
   applyAccountProxy(ses, account).then(() => {
-    if (!win.isDestroyed()) return win.loadURL(WA_URL);
+    if (!isDestroyedSafely(win)) return win.loadURL(WA_URL);
   }).catch(error => {
-    if (!win.isDestroyed()) {
+    if (!isDestroyedSafely(win)) {
       win.setTitle(`WhatsApp — ${account.name}（代理或加载失败）`);
       console.error(`独立账号窗口加载失败 [${account.id}]:`, error);
     }
@@ -597,7 +599,7 @@ ipcMain.handle('ui:set-layout-widths', (event, widths) => {
 
 ipcMain.handle('ui:dialog-open', (event) => {
   assertTrustedManager(event);
-  if (activeView && managerWindow && !managerWindow.isDestroyed() && !activeViewDetachedForDialog) {
+  if (activeView && !isDestroyedSafely(managerWindow) && !activeViewDetachedForDialog) {
     managerWindow.contentView.removeChildView(activeView);
     activeViewDetachedForDialog = true;
   }
@@ -605,7 +607,7 @@ ipcMain.handle('ui:dialog-open', (event) => {
 });
 ipcMain.handle('ui:dialog-close', (event) => {
   assertTrustedManager(event);
-  if (activeView && managerWindow && !managerWindow.isDestroyed() && activeViewDetachedForDialog) {
+  if (activeView && !isDestroyedSafely(managerWindow) && activeViewDetachedForDialog) {
     managerWindow.contentView.addChildView(activeView);
     updateActiveViewBounds();
     activeViewDetachedForDialog = false;
@@ -668,8 +670,7 @@ ipcMain.handle('translation:translate', async (event, payload) => {
   const translated = await translateSpanishToChinese({ text, userDataPath: app.getPath('userData') });
   const view = accountViews.get(accountId);
   const win = accountWindows.get(accountId);
-  const contents = view && !view.webContents.isDestroyed() ? view.webContents :
-    (win && !win.isDestroyed() ? win.webContents : null);
+  const contents = getLiveWebContents(view) || getLiveWebContents(win);
   if (!contents || contents.isCrashed() || new URL(contents.getURL()).origin !== WA_ORIGIN) {
     throw new Error('原 WhatsApp 消息页面已关闭，无法显示译文');
   }
@@ -737,9 +738,11 @@ ipcMain.handle('accounts:update', async (event, payload) => {
   }
   const view = accountViews.get(item.id);
   if (proxyChanged) {
-    if (view && !view.webContents.isDestroyed()) view.webContents.reload();
+    const viewContents = getLiveWebContents(view);
+    if (viewContents) viewContents.reload();
     const win = accountWindows.get(item.id);
-    if (win && !win.isDestroyed()) win.webContents.reload();
+    const windowContents = getLiveWebContents(win);
+    if (windowContents) windowContents.reload();
   }
   sendAccounts();
   return items;
@@ -784,11 +787,12 @@ ipcMain.handle('accounts:refresh', (event, id) => {
   const account = readAccounts().find(item => item.id === id);
   if (!account) throw new Error('找不到该账号');
   const accountWindow = accountWindows.get(id);
-  if (accountWindow && !accountWindow.isDestroyed()) {
+  if (!isDestroyedSafely(accountWindow)) {
     return refreshAccountPage(accountWindow.webContents, id);
   }
   const view = accountViews.get(id);
-  if (view && !view.webContents.isDestroyed() && !view.webContents.isCrashed()) {
+  const viewContents = getLiveWebContents(view);
+  if (viewContents && !viewContents.isCrashed()) {
     return refreshAccountPage(view.webContents, id);
   }
   throw new Error('这个账号页面还没有打开，请先点击账号进入 WhatsApp，再使用右键刷新');
