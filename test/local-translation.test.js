@@ -31,3 +31,13 @@ test('offline translation follows the installed Spanish-English-Chinese model ch
   assert.match(worker, /translate\(english, "en", "zh"\)/);
   assert.doesNotMatch(worker, /translate\(text, "es", "zh"\)/);
 });
+
+test('Windows setup bootstraps its own Python 3.11 runtime without requiring system Python', () => {
+  const fs = require('node:fs');
+  const script = fs.readFileSync(require.resolve('../src/setup-local-translation.ps1'), 'utf8');
+  assert.match(script, /python-3\.11\.9-amd64\.exe/);
+  assert.match(script, /python\.org\/ftp\/python\/3\.11\.9/);
+  assert.match(script, /InstallAllUsers=0/);
+  assert.match(script, /Include_pip=1/);
+  assert.doesNotMatch(script, /Get-Command py -ErrorAction SilentlyContinue/);
+});
