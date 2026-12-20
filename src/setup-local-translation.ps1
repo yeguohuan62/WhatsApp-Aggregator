@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$UserDataPath)
+﻿param([Parameter(Mandatory=$true)][string]$UserDataPath)
 $ErrorActionPreference = "Stop"
 $Root = Join-Path $UserDataPath "translation"
 $PythonHome = Join-Path $Root "python311"
@@ -44,21 +44,8 @@ if ($LASTEXITCODE -ne 0) { throw "安装 pip 失败，请检查网络或代理�
 if ($LASTEXITCODE -ne 0) { throw "安装 Argos Translate 组件失败，请检查网络或代理设置。" }
 
 Write-Output "正在下载西班牙语和中文离线模型..."
-$Setup = @'
-import argostranslate.package
-import argostranslate.translate
-argostranslate.package.update_package_index()
-packages = argostranslate.package.get_available_packages()
-for source, target in [("es", "en"), ("en", "zh")]:
-    langs = {x.code: x for x in argostranslate.translate.get_installed_languages()}
-    if source in langs and target in langs and langs[source].get_translation(langs[target]):
-        continue
-    matches = [p for p in packages if p.from_code == source and p.to_code == target]
-    if not matches:
-        raise RuntimeError(f"缺少翻译模型：{source} -> {target}")
-    argostranslate.package.install_from_path(matches[0].download())
-print("OK")
-'@
-& $Python -c $Setup
+$ModelSetup = Join-Path $PSScriptRoot "install-translation-models.py"
+if (-not (Test-Path $ModelSetup)) { throw "找不到离线翻译模型安装脚本。" }
+& $Python $ModelSetup
 if ($LASTEXITCODE -ne 0) { throw "下载或安装离线翻译模型失败，请检查网络是否能访问模型下载源。" }
 Write-Output "本地翻译引擎安装完成。后续翻译在本机运行。"
