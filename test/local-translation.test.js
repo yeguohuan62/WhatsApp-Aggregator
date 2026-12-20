@@ -41,3 +41,15 @@ test('Windows setup bootstraps its own Python 3.11 runtime without requiring sys
   assert.match(script, /Include_pip=1/);
   assert.doesNotMatch(script, /Get-Command py -ErrorAction SilentlyContinue/);
 });
+
+test('PowerShell delegates model installation to a standalone Python file', () => {
+  const fs = require('node:fs');
+  const ps = fs.readFileSync(require.resolve('../src/setup-local-translation.ps1'), 'utf8');
+  const py = fs.readFileSync(require.resolve('../src/install-translation-models.py'), 'utf8');
+  assert.match(ps, /install-translation-models\.py/);
+  assert.match(ps, /& \$Python \$ModelSetup/);
+  assert.doesNotMatch(ps, /\$Setup = @'/);
+  assert.match(py, /update_package_index/);
+  assert.match(py, /\("es", "en"\)/);
+  assert.match(py, /\("en", "zh"\)/);
+});
