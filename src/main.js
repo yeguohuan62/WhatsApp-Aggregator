@@ -645,6 +645,9 @@ ipcMain.handle('translation:setup', async (event) => {
   fs.mkdirSync(targetDir, { recursive: true });
   const scriptPath = path.join(targetDir, 'setup-local-translation.ps1');
   fs.copyFileSync(path.join(__dirname, 'setup-local-translation.ps1'), scriptPath);
+  const modelSetupSource = path.join(__dirname, 'install-translation-models.py');
+  const modelSetupTarget = path.join(targetDir, 'install-translation-models.py');
+  fs.copyFileSync(modelSetupSource, modelSetupTarget);
   return new Promise((resolve, reject) => {
     execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, '-UserDataPath', app.getPath('userData')], {
       windowsHide: true, timeout: 30 * 60 * 1000, maxBuffer: 2 * 1024 * 1024
