@@ -53,3 +53,10 @@ test('PowerShell delegates model installation to a standalone Python file', () =
   assert.match(py, /\("es", "en"\)/);
   assert.match(py, /\("en", "zh"\)/);
 });
+
+test('main process copies the standalone model installer next to the PowerShell script', () => {
+  const fs = require('node:fs');
+  const main = fs.readFileSync(require.resolve('../src/main.js'), 'utf8');
+  assert.match(main, /install-translation-models\.py/);
+  assert.match(main, /fs\.copyFileSync\(modelSetupSource, modelSetupTarget\)/);
+});
