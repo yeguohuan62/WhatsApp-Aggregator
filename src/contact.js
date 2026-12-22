@@ -2,13 +2,18 @@ function readContact() {
   const main = document.querySelector('#main');
   const header = main?.querySelector('header');
   // The account picture sits at the bottom of the narrow WhatsApp toolbar.
-  const avatar = [...document.querySelectorAll('img')].filter(img => {
-    if (img.closest('#main, #pane-side, [role="listitem"], [data-id]')) return false;
+  const avatar = [...document.querySelectorAll('img, canvas, [role="img"], [style*="background-image"]')].filter(img => {
+    if (img.closest('#main, #pane-side')) return false;
     const r = img.getBoundingClientRect();
     return r.width >= 18 && r.width <= 68 && r.left >= 0 && r.right <= 84 &&
       r.bottom <= innerHeight && r.top > innerHeight - 110;
   }).sort((a,b) => b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];
-  let photo = '';
+  let photo = '', crop;
+  const bounds = avatar?.getBoundingClientRect();
+  if (bounds) {
+    const width = Math.round(Math.min(bounds.width,bounds.height));
+    crop = {x:Math.round(bounds.left), y:Math.round(bounds.top), width, height:width};
+  }
   if (avatar?.naturalWidth) {
     try {
       const canvas = document.createElement('canvas');
@@ -17,13 +22,13 @@ function readContact() {
       photo = canvas.toDataURL('image/jpeg',0.82);
     } catch {}
   }
-  if (!header) return {photo};
+  if (!header) return {photo,crop};
   const title = header.querySelector('span[title], span[dir="auto"]')?.textContent.trim() || '';
   const rows = [...main.querySelectorAll('[data-id]')].filter(el => /^(true|false)_/.test(el.dataset.id));
   const key = rows.at(-1)?.dataset.id.split('_')[1] || '';
   const group = key.endsWith('@g.us') || !!header.querySelector('[data-icon="default-group"]');
   const phone = value => {
-    const raw = value.trim().replace(/[\s().-]/g,'');
+    const raw = value.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,"").trim().replace(/[\s().-]/g,'');
     return /^\+[1-9]\d{6,14}$/.test(raw) ? raw : '';
   };
   const jidPhone = value => /^(\d{7,15})@(c\.us|s\.whatsapp\.net)$/.test(value) ? '+'+value.split('@')[0] : '';
@@ -58,13 +63,35 @@ function readContact() {
     }
     contact = participant.endsWith('@lid') ? participant : '';
   }
-  if (!group && !number && title) {
-    const pane = document.querySelector('[data-testid="contact-info-drawer"]');
-    if (pane && [...pane.querySelectorAll('span')].some(n=>n.textContent.trim()===title)) {
-      number = [...pane.querySelectorAll('span[dir]')].map(n=>phone(n.textContent)).find(Boolean) || '';
+  if (!group && !number && title && typeof window !== 'undefined') {
+    const state = window.__zqProfile ||= {};
+    const identity = title + '|' + key;
+    if (state.identity !== identity) {
+      Object.assign(state,{identity,started:Date.now(),opened:0,done:false,number:''});
+    }
+    number = state.number;
+    const pane = document.querySelector('[data-testid="contact-info-drawer"], [data-testid="drawer-right"], [data-testid="drawer-right-content"], #app [role="region"][aria-label*="contact" i], #app [aria-label*="联系人信息"]') ||
+      [...document.querySelectorAll('#app header')].find(h=>h!==header && /contact info|datos del contacto|info. del contacto|联系人信息|联系人资料|联系信息/i.test(h.innerText))?.parentElement;
+    if (pane && !pane.contains(main) && [...pane.querySelectorAll('span, h2, h3, [title]')].some(n=>n.textContent.trim()===title)) {
+      const candidates = [...pane.querySelectorAll('a[href^="tel:"],span[dir],div[dir],span[title]')];
+      number = candidates.map(el=>phone(el.getAttribute('href')?.slice(4) || el.textContent)).find(Boolean) || number;
+      if (number) state.number = number;
+      if (state.opened && (number || Date.now()-state.opened>3600)) {
+        const close = pane.querySelector('header [data-icon="x"], header [data-icon="x-alt"], header [aria-label="关闭"], header [aria-label="Close"], header [aria-label="Cerrar"]');
+        close?.closest('button,[role="button"]')?.click();
+        state.opened = 0;
+      }
+    } else if (!pane && !number && !state.done && key && Date.now()-state.started>900 &&
+        !document.querySelector('[role="dialog"]') && !document.activeElement?.isContentEditable) {
+      const label = header.querySelector('span[title], span[dir="auto"]');
+      if (label && !label.closest('button')) {
+        state.done = true;
+        state.opened = Date.now();
+        label.click();
+      }
     }
   }
-  return {photo, name:name.slice(0,100), group, number, contact, selected:!!(group && window.__zqSender && rows.some(r=>r.dataset.id===window.__zqSender))};
+  return {photo,crop, name:name.slice(0,100), group, number, contact, selected:!!(group && window.__zqSender && rows.some(r=>r.dataset.id===window.__zqSender))};
 }
 
 function details(info) {

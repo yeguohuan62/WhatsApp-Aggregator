@@ -49,8 +49,8 @@ function render() {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
       const rect = btn.getBoundingClientRect();
-      btn.classList.toggle('drag-over-top', event.clientX < rect.left + rect.width / 2);
-      btn.classList.toggle('drag-over-bottom', event.clientX >= rect.left + rect.width / 2);
+      btn.classList.toggle('drag-over-top', event.clientY < rect.top + rect.height / 2);
+      btn.classList.toggle('drag-over-bottom', event.clientY >= rect.top + rect.height / 2);
     });
     btn.addEventListener('dragleave', () => btn.classList.remove('drag-over-top', 'drag-over-bottom'));
     btn.addEventListener('drop', async event => {
@@ -65,7 +65,7 @@ function render() {
       const [moved] = accounts.splice(from, 1);
       const targetRect = btn.getBoundingClientRect();
       let insertAt = to;
-      if (event.clientX >= targetRect.left + targetRect.width / 2) insertAt = to + (from < to ? 0 : 1);
+      if (event.clientY >= targetRect.top + targetRect.height / 2) insertAt = to + (from < to ? 0 : 1);
       else insertAt = to - (from < to ? 1 : 0);
       accounts.splice(Math.max(0, Math.min(accounts.length, insertAt)), 0, moved);
       render();
@@ -165,6 +165,8 @@ async function selectAccount(id) {
   try {
     unreadAccounts.delete(id);
     activeId = id;
+    $('engineError').hidden = true;
+    $('translationStatus').textContent = '等待收到的文字';
     requestAnimationFrame(()=>$('accountNav').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'}));
     showContact(null);
     render();
@@ -426,7 +428,8 @@ loadTheme();
 
   const root = document.documentElement;
   const minLeft = 210, maxLeft = 420, minRight = 318, maxRight = 420;
-  let leftWidth = 242, rightWidth = 344;
+  let compact = localStorage.getItem("compactAccounts")==="1";
+  let leftWidth = 212, rightWidth = 344;
   let utilityCollapsed = false;
   try {
     const saved = JSON.parse(localStorage.getItem('wa-layout-widths') || '{}');
@@ -451,7 +454,12 @@ loadTheme();
         effectiveRight -= rightReduction;
       }
     }
-    effectiveLeft = Math.round(effectiveLeft);
+    effectiveLeft = compact ? 92 : Math.round(effectiveLeft);
+    shell.classList.toggle('compact',compact);
+    const ctl = $('compactAccounts');
+    ctl.textContent = compact ? '»' : '«';
+    ctl.title = compact ? '展开账号栏' : '收起账号栏';
+    ctl.setAttribute('aria-label',ctl.title);
     effectiveRight = Math.round(effectiveRight);
     root.style.setProperty('--left-rail-width', effectiveLeft + 'px');
     root.style.setProperty('--right-rail-width', (utilityCollapsed ? 0 : effectiveRight) + 'px');
@@ -463,6 +471,11 @@ loadTheme();
   };
   const persist = () => {
     try { localStorage.setItem('wa-layout-widths', JSON.stringify({left:leftWidth,right:rightWidth})); } catch {}
+  };
+  $('compactAccounts').onclick = () => {
+    compact = !compact;
+    localStorage.setItem('compactAccounts',compact?'1':'0');
+    apply();
   };
   utilityToggle.addEventListener('click', () => {
     utilityCollapsed = !utilityCollapsed;
@@ -527,7 +540,7 @@ function tickClock() {
 }
 setInterval(tickClock, 10000);
 function showContact(info) {
-  const signature = JSON.stringify([activeId,info?.id,info?.name,info?.group,info?.selected]);
+  const signature = JSON.stringify([activeId,info?.id,info?.number,info?.name,info?.group,info?.selected]);
   if (signature === profileSignature) return;
   profileSignature = signature;
   const i = info || {};
@@ -535,8 +548,6 @@ function showContact(info) {
   $('chatKind').textContent = i.group ? (i.selected ? '群成员' : '群聊') : i.name ? '个人聊天' : '等待会话';
   $('clientName').textContent = i.name || i.number || '请选择聊天';
   $('clientPhone').textContent = i.number || (i.name ? '暂未读取' : '—');
-  $('phoneForm').hidden = !noteKey || (!!i.number && !i.manual);
-  $('manualPhone').value = i.manual ? i.number : '';
   $('clientRegion').textContent = i.region || '—';
   $('clientHint').textContent = i.group && !i.selected ? '点击群内收到的消息查看发言人' : i.region ? '时间按号码地区或所选时区估算' : '仅显示 WhatsApp 提供的号码';
   if (i.id?.startsWith('name:')) $('clientHint').textContent = '按会话名称保存，同名会话共享笔记';
@@ -574,35 +585,9 @@ async function refreshContact() {
       const row = [...$('accountNav').querySelectorAll('[data-id]')].find(el => el.dataset.id === id);
       if (row) row.querySelector('.nav-avatar').innerHTML = avatarHtml({id});
     }
-    if (info?.id && !info.number) {
-      const manual = localStorage.getItem('client:'+id+':'+info.id+':phone');
-      if (manual) {
-        const resolved = await window.waApp.resolveNumber(manual);
-        if (activeId !== id) return;
-        Object.assign(info,{number:manual,region:resolved.region,zones:resolved.zones,zone:resolved.zone,manual:true});
-      }
-    }
     showContact(info);
-  } catch { if (!activeId) showContact(null); }
+  } catch { showContact(null); }
   finally { setTimeout(refreshContact,1200); }
 }
 refreshContact();
 
-$('previous').onclick = () => $('accountNav').scrollBy({left:-320, behavior:'smooth'});
-$('next').onclick = () => $('accountNav').scrollBy({left:320, behavior:'smooth'});
-$('accountNav').onwheel = e => {
-  if (e.deltaY) { e.preventDefault(); $('accountNav').scrollLeft += e.deltaY; }
-};
-$('phoneForm').onsubmit = async e => {
-  e.preventDefault();
-  const key = noteKey;
-  const value = $('manualPhone').value.replace(/[\s()-]/g,'');
-  if (!key) return;
-  if (value && (!/^\+\d{7,15}$/.test(value) || !(await window.waApp.resolveNumber(value)).region)) {
-    $('clientHint').textContent = '请输入带 + 和国家区号的号码';
-    return;
-  }
-  if (key !== noteKey) return;
-  localStorage.setItem(key+':phone',value);
-  profileSignature = '';
-};

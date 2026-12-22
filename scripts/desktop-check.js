@@ -9,7 +9,7 @@ const {readContact} = require(path.join(source,'contact'));
 const run = async () => {
   assert(local.hasBundle());
   const win = new BrowserWindow({width:1200,height:740,show:false,webPreferences:{preload:path.join(source,'preload.js')}});
-  const js = code => win.webContents.executeJavaScript(code);
+  const js = code => win.webContents.executeJavaScriptInIsolatedWorld(1007,[{code}]);
   ipcMain.handle('accounts:list',()=>Array.from({length:8},(_,i)=>({id:String(i),name:'Account '+i})));
   ipcMain.handle('translation:bundled',()=>true);
   ipcMain.handle('ui:set-layout-widths',()=>true);
@@ -22,12 +22,25 @@ const run = async () => {
       const b=document.querySelector(s).getBoundingClientRect(); return [b.left,b.top,b.width,b.height]
     })`);
     console.log('Layout',w,JSON.stringify(dims));
-    assert(dims[1][2]>200 && dims[2][1]>=72 && dims[4][2]>180);
+    assert(dims[0][2]<300 && dims[1][3]>200 && dims[2][0]>=210 && dims[2][1]<20 && dims[4][2]>180);
   }
   const html = '<div id="main"><header><span title="Test">Test</span></header><div class="message-in" data-id="false_123456789@lid_x"><span class="selectable-text">Bueno. Luego veo. Estoy en la calle ahora.</span></div></div>';
   await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
   const info = await js('('+readContact.toString()+')()');
   assert.equal(info.name,'Test');
+  await js(`document.querySelector('#main header span').onclick=()=>{
+    const drawer = document.createElement('div');
+    drawer.dataset.testid='contact-info-drawer';
+    drawer.innerHTML='<span>Test</span><span dir="ltr">+54 9 11 1234 5678</span>';
+    document.body.append(drawer);
+  }; window.__zqProfile.started=0;
+  const avatar = document.createElement('canvas');
+  avatar.style.cssText='position:fixed;bottom:16px;left:20px;width:32px;height:32px';
+  document.body.append(avatar); void 0`);
+  await js('('+readContact.toString()+')()');
+  const profile = await js('('+readContact.toString()+')()');
+  assert.equal(profile.number,'+5491112345678');
+  assert.equal(profile.crop.width,32);
   const item = await js('('+scan.toString()+')()');
   const result = await local.translateSpanishToChinese({text:item.text,userDataPath:app.getPath('userData')});
   assert(await js(local.buildTranslationInsertScript(item.messageId,result,item.text)));

@@ -1,14 +1,15 @@
 function scanIncoming() {
-  const nodes = document.querySelectorAll('div.message-in, [data-id^="false_"]');
+  const nodes = document.querySelectorAll('.message-in, [data-id^="false_"], [data-id^="false_"] [data-pre-plain-text]');
   const seen = new Set();
   for (const row of Array.from(nodes).reverse()) {
-    const node = row.closest('.message-in') || row.querySelector('.message-in') || row;
+    const node = row.closest('.message-in') || row.querySelector('.message-in') || row.closest('[data-id]') || row;
     if (node.closest('.message-out, [data-id^="true_"]') || seen.has(node)) continue;
     seen.add(node);
     const box = node.getBoundingClientRect();
     if (!box.width || box.bottom <= 0 || box.top >= innerHeight) continue;
     const source = node.querySelector('[data-pre-plain-text] .selectable-text, .selectable-text, [data-testid="msg-text"]');
-    const text = (source?.innerText || source?.textContent || '').trim();
+    const body = source || node.querySelector('[data-pre-plain-text]');
+    const text = (body?.innerText || body?.textContent || '').trim();
     if (!text || text.length > 5000 || !/[a-záéíóúüñ]/i.test(text)) continue;
     const key = node.closest('[data-id]')?.getAttribute('data-id') || '';
     if (node.dataset.zqSource !== text || node.dataset.zqKey !== key) {

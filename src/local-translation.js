@@ -45,7 +45,7 @@ function buildTranslationInsertScript(messageId, translation, sourceText) {
     'const nodes = Array.from(document.querySelectorAll("div.message-in, [data-zq-token]"));' +
     'const message = nodes.find(node => node.dataset.zqToken === messageId);' +
     'if (!message || message.closest(".message-out, [data-id^=true_]")) return false;' +
-    'const source = message.querySelector("[data-pre-plain-text] .selectable-text, .selectable-text, [data-testid=msg-text]");' +
+    'const source = message.querySelector("[data-pre-plain-text] .selectable-text, .selectable-text, [data-testid=msg-text]") || message.querySelector("[data-pre-plain-text]");' +
     'if ((source?.innerText || source?.textContent || "").trim() !== ' + JSON.stringify(sourceText) + ') return false;' +
     'let panel = message.querySelector(":scope > .zq-translation-result");' +
     'if (!panel) {' +

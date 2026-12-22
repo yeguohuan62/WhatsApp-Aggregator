@@ -1362,30 +1362,8 @@ html[data-theme="light"]{--desk:#f2f5f9;--panel:white;--rule:#dce4ed;--ink:#152b
 .auto-line{font-size:13px}.auto-line+.auto-line{margin-top:9px;font-size:12px}
 .shell .translation-local-note{margin:0;font-size:11px}
 
-/* Account tabs occupy the top row. Keep the native chat viewport aligned. */
-body .shell{display:grid!important;grid-template-columns:minmax(0,1fr) 28px calc(var(--right-rail-width) - 28px);grid-template-rows:72px minmax(0,1fr);gap:0!important;padding:0!important;border:0!important;background:var(--desk)}
-body .shell.utility-collapsed{grid-template-columns:minmax(0,1fr) 28px}
-.shell .account-dock{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 16px;min-width:0;border-bottom:1px solid var(--rule);background:var(--desk)}
-.account-dock .brand{display:flex;align-items:center;padding:0;margin:0;gap:10px;flex:none;width:auto;border:0;background:none;box-shadow:none}
-.account-dock .brand-icon{width:32px;height:32px}
-.account-dock .brand-copy b{font-size:13px}
-.account-dock .brand-copy small,.account-dock .side-heading>span:first-child,.account-dock .theme-label,.account-dock .theme-state,.account-dock .drag-handle{display:none!important}
-.account-dock .side-heading{margin:0;padding:0;flex:none}
-.account-dock #totalCount{background:none;border:none;color:var(--muted);padding:0 8px}
-.account-dock #accountNav{display:flex;flex:1;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;min-width:0;gap:5px;scrollbar-width:none;padding:0;margin:0;height:64px}
-.account-dock #accountNav .nav-item{position:relative;display:flex;align-items:center;flex:0 0 132px;width:132px;height:52px;min-height:0;border:1px solid transparent;border-radius:10px;gap:9px;padding:6px 10px;text-align:left}
-.account-dock #accountNav .nav-item.active{background:var(--panel);box-shadow:inset 0 -3px var(--accent);border-color:var(--rule)}
-.account-dock .nav-item .nav-avatar{width:33px;height:33px;flex:0 0 33px;display:grid;place-items:center;background:var(--rule)}
-.account-dock .nav-label :is(b,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.account-dock .nav-unread-dot{position:absolute;top:6px;left:34px}
-.account-dock>button{margin:0!important;display:grid;place-items:center;flex:none;width:30px;height:34px;padding:0;border:none;border-radius:9px;background:transparent;color:var(--muted);font-size:21px}
-.account-dock>button:hover{background:var(--rule);color:var(--ink)}
-.account-dock #addBtn{order:3;width:38px;height:38px;display:flex;align-items:center;padding:0;font-size:0;gap:0;background:var(--accent);color:var(--desk)}
-.account-dock #addBtn span{font-size:22px}
-.account-dock #themeToggle{order:4;width:38px;height:38px;display:grid;padding:0}
-.shell .workspace{grid-column:1;grid-row:2;min-width:0!important;width:auto!important;height:auto!important}
-.shell .right-rail-control{grid-column:2;grid-row:2;height:100%;background:var(--desk)}
-.shell:not(.utility-collapsed) .utility-sidebar{grid-column:3;grid-row:2;min-height:0;display:flex;height:auto!important;overflow:auto;padding:0 18px 14px 0;justify-content:space-between}
+
+.shell:not(.utility-collapsed) .utility-sidebar{grid-column:5;grid-row:1;min-height:0;display:flex;height:auto!important;overflow:auto;padding:0 18px 14px 0;justify-content:space-between}
 .utility-sidebar .utility-top{gap:0}
 .utility-sidebar .client,.shell .utility-sidebar .translation-card,.shell .utility-sidebar .side-link{padding:16px 0;background:none!important;border:0;border-radius:0;border-bottom:1px solid var(--rule);box-shadow:none}
 .client .client-head{font-size:13px;color:var(--muted);font-weight:500}
@@ -1400,3 +1378,27 @@ body .shell.utility-collapsed{grid-template-columns:minmax(0,1fr) 28px}
 #engineError{color:#df855a;font-size:12px;overflow-wrap:anywhere;user-select:text}
 .shell .utility-sidebar .quick-replies-button{color:var(--accent);font-weight:600}
 .shell .utility-sidebar #openDataBtn{font-size:12px;color:var(--muted);border:none}
+body .shell{display:grid!important;grid-template-columns:calc(var(--left-rail-width) - 6px) 6px minmax(0,1fr) 28px calc(var(--right-rail-width) - 28px);grid-template-rows:minmax(0,1fr);gap:0!important;padding:0!important;border:0!important;background:var(--desk)}
+body .shell.utility-collapsed{grid-template-columns:calc(var(--left-rail-width) - 6px) 6px minmax(0,1fr) 28px}
+.shell .workspace{grid-column:3;grid-row:1;min-width:0!important;width:auto!important}
+.shell .right-rail-control{grid-column:4;grid-row:1}
+.shell .account-dock{display:grid;grid-template-columns:1fr 38px;grid-template-rows:50px 42px 25px minmax(0,1fr) 40px;gap:9px 6px;min-width:0;padding:12px;background:var(--desk)}
+.account-dock .brand,.account-dock .side-heading,.account-dock #accountNav,.account-dock #addBtn{grid-column:1/-1;margin:0;padding:0;min-width:0}
+.account-dock .brand{display:flex;align-items:center;gap:10px}
+.account-dock .brand-icon{width:34px;height:34px}
+.account-dock .brand-copy small,.account-dock .theme-label,.account-dock .theme-state,.account-dock .drag-handle{display:none!important}
+.account-dock #accountNav{display:flex;flex-direction:column;gap:6px;overflow-y:auto;overflow-x:hidden;height:auto;scrollbar-width:thin}
+.account-dock .nav-item{flex:none;width:100%;height:60px;position:relative}
+.account-dock .nav-label b,.account-dock .nav-label small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-dock .nav-avatar{display:grid;place-items:center}
+.account-dock #themeToggle,.account-dock #compactAccounts{margin:0;grid-row:5;display:grid;place-items:center;padding:0;background:var(--panel);border-radius:10px;color:var(--ink);font-size:18px;border:none}
+.account-dock #themeToggle{grid-column:2;width:38px}
+.account-dock #compactAccounts{grid-column:1}
+.account-dock #addBtn{width:100%;height:40px}
+.shell.compact .account-dock{display:flex;flex-direction:column;align-items:center;padding:12px 8px}
+.compact .account-dock :is(.brand-copy,.nav-label,.side-heading){display:none}
+.compact .account-dock #accountNav{flex:1;width:100%}
+.compact .account-dock .nav-item{justify-content:center;padding:0;height:54px}
+.compact .account-dock #addBtn{font-size:0;gap:0;padding:0;width:42px;flex:none}
+.compact .account-dock #addBtn span{font-size:21px}
+.compact .account-dock #themeToggle,.compact .account-dock #compactAccounts{order:5;width:42px;height:36px;flex:none}

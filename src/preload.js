@@ -3,7 +3,6 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('waApp', {
   listAccounts: () => ipcRenderer.invoke('accounts:list'),
   showAccountContextMenu: (payload) => ipcRenderer.invoke('accounts:show-context-menu', payload),
-  resolveNumber: number => ipcRenderer.invoke('contact:number',number),
   contact: () => ipcRenderer.invoke('contact:read'),
   scanIncoming: () => ipcRenderer.invoke('translation:scan'),
   bundled: () => ipcRenderer.invoke('translation:bundled'),

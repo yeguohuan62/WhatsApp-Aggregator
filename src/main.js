@@ -367,13 +367,13 @@ let managerLayoutWidths = { left: 286, right: 260 };
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
   const inset = 8;
-  const leftRail = 0;
+  const leftRail = managerLayoutWidths.left;
   const rightRail = managerLayoutWidths.right === 0 ? 28 : managerLayoutWidths.right;
   return {
     x: inset + leftRail,
-    y: inset + 72,
+    y: inset,
     width: Math.max(240, width - leftRail - rightRail - inset * 2),
-    height: Math.max(240, height - inset * 2 - 72)
+    height: Math.max(240, height - inset * 2)
   };
 }
 function detachActiveView() {
@@ -600,7 +600,7 @@ ipcMain.handle('ui:set-layout-widths', (event, widths) => {
     throw new Error('窗口宽度参数无效');
   }
   managerLayoutWidths = {
-    left: Math.round(Math.min(420, Math.max(210, widths.left))),
+    left: Math.round(Math.min(420, Math.max(92, widths.left))),
     right: widths.right === 0 ? 0 : Math.round(Math.min(420, Math.max(200, widths.right)))
   };
   updateActiveViewBounds();
@@ -649,18 +649,25 @@ ipcMain.handle('accounts:list', (event) => {
   return readAccounts();
 });
 
-ipcMain.handle('contact:number', (event, number) => {
-  assertTrustedManager(event);
-  return require('./contact').details({number});
-});
+const {readyChat, runInChat} = require('./chat-page');
 ipcMain.handle('contact:read', async event => {
   assertTrustedManager(event);
   const contents = getLiveWebContents(activeView);
   const account = activeAccountId;
-  if (!contents || new URL(contents.getURL()).origin !== WA_ORIGIN) return null;
+  if (!contents || !readyChat(contents)) return null;
   const {readContact, details} = require('./contact');
-  const info = await contents.executeJavaScript('(' + readContact.toString() + ')()');
+  const info = await runInChat(contents,'(' + readContact.toString() + ')()');
   if (!info || contents !== getLiveWebContents(activeView) || appLock.locked) return null;
+  if (!info.photo && info.crop) {
+    const {x,y,width,height} = info.crop;
+    const bounds = activeView.getBounds();
+    if ([x,y,width,height].every(Number.isInteger) && x >= 0 && x+width <= 76 &&
+        y >= bounds.height-100 && y+height <= bounds.height && width >= 18 && width <= 52 && height === width) {
+      const picture = await contents.capturePage({x,y,width,height});
+      if (!picture.isEmpty()) info.photo = 'data:image/jpeg;base64,' + picture.toJPEG(86).toString('base64');
+    }
+  }
+  if (contents !== getLiveWebContents(activeView) || appLock.locked) return null;
   return {account, ...details(info)};
 });
 ipcMain.handle('translation:bundled', event => {
@@ -695,10 +702,10 @@ let translating = false;
 ipcMain.handle('translation:scan', async event => {
   assertTrustedManager(event);
   const contents = getLiveWebContents(activeView);
-  if (!contents || translating || new URL(contents.getURL()).origin !== WA_ORIGIN) return false;
+  if (!contents || translating || !readyChat(contents)) return false;
   translating = true;
   try {
-    const item = await contents.executeJavaScript('(' + scanIncoming.toString() + ')()');
+    const item = await runInChat(contents,'(' + scanIncoming.toString() + ')()');
     if (!item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 5000 ||
         typeof item.messageId !== 'string' || item.messageId.length > 256) return false;
     let translated;
@@ -707,8 +714,9 @@ ipcMain.handle('translation:scan', async event => {
     } catch (error) {
       throw new Error('离线引擎 · ' + error.message.slice(0,200));
     }
-    if (contents !== getLiveWebContents(activeView) || appLock.locked || new URL(contents.getURL()).origin !== WA_ORIGIN) return false;
-    return contents.executeJavaScript(buildTranslationInsertScript(item.messageId, translated, item.text));
+    if (contents !== getLiveWebContents(activeView) || appLock.locked || !readyChat(contents)) return false;
+    const inserted = await runInChat(contents, buildTranslationInsertScript(item.messageId, translated, item.text));
+    return inserted;
   } finally {
     translating = false;
   }
