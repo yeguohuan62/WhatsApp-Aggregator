@@ -1,0 +1,23 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const store = require('../src/pin');
+test('PIN setup, restart, change, throttle and removal', t => {
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pin-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const file = path.join(dir, 'settings');
+  let s = store(file);
+  assert.throws(() => s.configure('', 'abc', 1));
+  s.configure('', '012345', 5);
+  s = store(file);
+  assert.equal(s.minutes, 5);
+  assert.throws(() => s.configure('123456', null));
+  s.configure('012345', '654321', 0);
+  for (let i = 0; i < 5; i++) assert.throws(() => s.verify('012345'));
+  assert.throws(() => store(file).verify('654321'), /等待/);
+  const data = JSON.parse(fs.readFileSync(file));
+  fs.writeFileSync(file, JSON.stringify({ ...data, until: 0 }));
+  store(file).configure('654321', null);
+  assert.equal(store(file).enabled, false);
+});

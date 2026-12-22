@@ -173,6 +173,7 @@ function accountPartition(id) {
   return createAccountPartition(id);
 }
 function assertTrustedManager(event) {
+  if (appLock?.locked) throw Error("应用已锁定");
   if (isDestroyedSafely(managerWindow) || isDestroyedSafely(managerWindow?.webContents) || event.sender !== managerWindow.webContents) {
     throw new Error('拒绝来自非管理窗口的 IPC 请求');
   }
@@ -204,6 +205,7 @@ function refreshAccountPage(webContents, accountId) {
 }
 
 function sendUnreadState(id, count) {
+  if (appLock?.locked) return;
   if (isDestroyedSafely(managerWindow) || isDestroyedSafely(managerWindow?.webContents)) return;
   const previousCount = lastUnreadCounts.get(id);
   lastUnreadCounts.set(id, count);
@@ -237,6 +239,7 @@ function sendUnreadState(id, count) {
     silent: false
   });
   notification.on('click', () => {
+    if (appLock?.locked) return;
     const current = readAccounts().find(item => item.id === id);
     if (!current) return;
     const existing = accountWindows.get(id);
@@ -466,6 +469,7 @@ function createAccountView(account) {
   return view;
 }
 function showAccountView(account) {
+  if (appLock?.locked) return;
   clearUnreadState(account.id);
   if (!managerWindow || isDestroyedSafely(managerWindow)) return;
   const activeContents = getLiveWebContents(activeView);
@@ -498,6 +502,7 @@ function showAccountView(account) {
 }
 
 function openAccountWindow(account) {
+  if (appLock?.locked) return;
   clearUnreadState(account.id);
   const existing = accountWindows.get(account.id);
   if (!isDestroyedSafely(existing)) {
@@ -530,6 +535,7 @@ function openAccountWindow(account) {
     }
   });
 
+  appLock.attach(win);
   installNavigationGuards(win.webContents, account.id);
   installRefreshShortcut(win.webContents);
   win.webContents.on('did-stop-loading', () => {
@@ -552,6 +558,7 @@ function openAccountWindow(account) {
 }
 
 function createManager() {
+  if (appLock?.locked) return;
   managerWindow = new BrowserWindow({
     width: 1320,
     height: 850,
@@ -570,6 +577,7 @@ function createManager() {
       webviewTag: false
     }
   });
+  appLock.attach(managerWindow);
   installRefreshShortcut(managerWindow.webContents, () => activeView?.webContents);
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
   managerWindow.on('resize', updateActiveViewBounds);
@@ -838,11 +846,15 @@ ipcMain.handle('quick-replies:copy', (event, id) => {
   return true;
 });
 
+let appLock;
+if (!app.requestSingleInstanceLock()) app.quit();
+else
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
-  createManager();
+  appLock = require("./lock")(path.join(app.getPath("userData"), "app-lock.json"), createManager);
+  appLock.start();
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createManager();
+    if (BrowserWindow.getAllWindows().length === 0) appLock.start();
   });
 });
 app.on('window-all-closed', () => {

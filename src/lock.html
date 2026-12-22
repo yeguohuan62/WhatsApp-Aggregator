@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'">
+<title>应用锁</title>
+<style>
+body{margin:32px;background:#10232b;color:#edfafa;font:15px system-ui}
+input,select,button{box-sizing:border-box;width:100%;border:1px solid #42636b;border-radius:9px;padding:11px;margin:5px 0;background:#18353e;color:inherit;font:inherit}
+button{cursor:pointer;background:#68e1bc;color:#10232b;font-weight:bold}
+#remove{background:transparent;color:#ffb4af}p{color:#acd0d0;font-size:13px}output{color:#ffb4af}
+</style>
+<h2></h2><p></p>
+<form autocomplete="off">
+<input id="old" type="password" inputmode="numeric" maxlength="6" placeholder="当前 PIN">
+<div id="settings">
+<input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="新 PIN（6 位数字）">
+<input id="again" type="password" inputmode="numeric" maxlength="6" placeholder="再次输入新 PIN">
+<select aria-label="电脑空闲后锁屏">
+<option value="0">关闭空闲锁屏</option>
+<option value="1">电脑空闲 1 分钟</option>
+<option value="5">电脑空闲 5 分钟</option>
+<option value="10">电脑空闲 10 分钟</option>
+<option value="30">电脑空闲 30 分钟</option>
+</select></div>
+<button type="submit"></button>
+<button type="button" id="remove">关闭应用锁</button>
+<output role="alert"></output>
+</form>
+<script src="lock-form.js"></script>
+</html>
