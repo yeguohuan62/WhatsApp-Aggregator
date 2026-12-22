@@ -35,15 +35,17 @@ function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
   });
 }
 
-function buildTranslationInsertScript(messageId, translation) {
+function buildTranslationInsertScript(messageId, translation, sourceText) {
   const idLiteral = JSON.stringify(messageId);
   const translationLiteral = JSON.stringify(translation);
   return '(() => {' +
     'const messageId = ' + idLiteral + ';' +
     'const translation = ' + translationLiteral + ';' +
-    'const nodes = Array.from(document.querySelectorAll("div.message-in"));' +
-    'const message = nodes.find(node => { const idNode = node.closest("[data-id]") || node.querySelector("[data-id]"); return idNode && idNode.getAttribute("data-id") === messageId; });' +
-    'if (!message) return false;' +
+    'const nodes = Array.from(document.querySelectorAll("div.message-in, [data-zq-token]"));' +
+    'const message = nodes.find(node => node.dataset.zqToken === messageId);' +
+    'if (!message || message.closest(".message-out, [data-id^=true_]")) return false;' +
+    'const source = message.querySelector("[data-pre-plain-text] .selectable-text, .selectable-text, [data-testid=msg-text]");' +
+    'if ((source?.innerText || source?.textContent || "").trim() !== ' + JSON.stringify(sourceText) + ') return false;' +
     'let panel = message.querySelector(":scope > .zq-translation-result");' +
     'if (!panel) {' +
       'panel = document.createElement("div"); panel.className = "zq-translation-result";' +

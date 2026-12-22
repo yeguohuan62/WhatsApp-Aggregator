@@ -1328,3 +1328,4 @@ html[data-theme="light"] .translation-heading small,html[data-theme="light"] .tr
 .translation-install{width:100%;justify-content:center;font-size:11px;padding:8px 10px}
 .translation-install:disabled{opacity:.6;cursor:wait}
 .zq-translation-result{font-family:inherit}
+.translation-card .translation-card-head{display:flex;flex-wrap:wrap}.translation-card .translation-heading{flex:1 1 84px}.translation-card .translation-status{max-width:100%;white-space:normal}

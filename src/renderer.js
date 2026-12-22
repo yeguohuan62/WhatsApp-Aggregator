@@ -235,7 +235,7 @@ window.waApp.onAccountUnread(data => {
 
 // Incoming-only message capture telemetry. Message bodies remain in the local
 // process and are not rendered in the manager UI or sent to a remote service.
-const observedIncomingByAccount = new Map();
+
 window.waApp.bundled().then(ready => {
   if (!ready) return;
   $('installTranslationEngine').style.display = 'none';
@@ -262,31 +262,28 @@ $('installTranslationEngine').addEventListener('click', async () => {
   }
 });
 
-window.waApp.onIncomingMessageForTranslation(async data => {
-  if (!data?.accountId || typeof data.text !== 'string' || !data.text.trim()) return;
-  const next = (observedIncomingByAccount.get(data.accountId) || 0) + 1;
-  observedIncomingByAccount.set(data.accountId, next);
-  const status = $('translationStatus');
-  if (status && data.accountId === activeId) status.textContent = `已识别 ${next} 条`;
-  if (!translationEnabledForUi()) return;
-  if (status && data.accountId === activeId) status.textContent = '正在本地翻译…';
+async function pollTranslations() {
+  let delay = 1500;
   try {
-    await window.waApp.translateIncomingMessage({
-      accountId: data.accountId,
-      messageId: data.messageId,
-      text: data.text
-    });
-    if (status && data.accountId === activeId) status.textContent = `已翻译 ${next} 条`;
-  } catch (error) {
-    if (status && data.accountId === activeId) {
-      const reason = String(error.message || '');
-      status.textContent = reason.includes('尚未安装') ? '请点击下方安装本地翻译引擎'
-        : reason.includes('超时') ? '翻译超时，请稍后重试'
-        : '翻译失败，悬停查看详情';
-      status.title = error.message || '本地翻译失败';
+    if (!activeId || !window.translationEnabledForUi?.()) return;
+    const id = activeId;
+    if (await window.waApp.scanIncoming() && activeId === id) {
+      $('translationStatus').textContent = '已显示中文';
+      $('translationStatus').title = '';
+      delay = 100;
     }
+  } catch (error) {
+    if (!String(error.message).includes('应用已锁定')) {
+      $('translationStatus').textContent = '翻译失败，将重试';
+      $('translationStatus').title = error.message;
+    }
+    delay = 5000;
+  } finally {
+    setTimeout(pollTranslations, delay);
   }
-});
+}
+setTimeout(pollTranslations, 1000);
+
 
 window.waApp.onAccountError(data => {
   if (data.id !== activeId) return;
@@ -528,7 +525,7 @@ loadTheme();
   const renderTranslationPreference = () => {
     toggle.setAttribute('aria-checked', String(enabled));
     toggle.title = enabled ? '已开启自动翻译偏好' : '已关闭自动翻译偏好';
-    if (hint) hint.textContent = enabled ? '已开启：新收到的消息将自动显示中文翻译' : '已关闭自动翻译偏好';
+    if (hint) hint.textContent = enabled ? '已开启：当前可见的收到消息将自动显示中文翻译' : '已关闭自动翻译偏好';
   };
   toggle.addEventListener('click', () => {
     enabled = !enabled;

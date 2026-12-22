@@ -6,7 +6,7 @@ const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowed
 const { shouldNotifyUnreadIncrease } = require('./notification-policy');
 const { validateQuickReply, validateQuickReplyList } = require('./quick-replies');
 const { parseAccountProxy } = require('./proxy-config');
-const { buildIncomingMessageObserverScript, parseIncomingMessageConsole } = require('./whatsapp-message-observer');
+const scanIncoming = require('./visible-incoming');
 const { translateSpanishToChinese, buildTranslationInsertScript } = require('./local-translation');
 
 const MAX_ACCOUNTS = 20;
@@ -429,20 +429,6 @@ function createAccountView(account) {
   view.__waFailed = false;
   installNavigationGuards(view.webContents, account.id);
   installRefreshShortcut(view.webContents);
-  view.webContents.on('did-finish-load', () => {
-    const contents = getLiveWebContents(view);
-    if (!contents || contents.getURL().startsWith(WA_ORIGIN) === false) return;
-    view.webContents.executeJavaScript(buildIncomingMessageObserverScript()).catch(() => {});
-  });
-  view.webContents.on('console-message', (_event, details) => {
-    const message = parseIncomingMessageConsole(details);
-    if (!message || isDestroyedSafely(managerWindow) || isDestroyedSafely(managerWindow?.webContents)) return;
-    managerWindow.webContents.send('translation:incoming-message', {
-      accountId: account.id,
-      ...message,
-      receivedAt: Date.now()
-    });
-  });
   view.webContents.on('did-start-loading', () => {
     if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:loading', { id: account.id });
@@ -691,25 +677,22 @@ ipcMain.handle('translation:setup', async (event) => {
   });
 });
 
-ipcMain.handle('translation:translate', async (event, payload) => {
+let translating = false;
+ipcMain.handle('translation:scan', async event => {
   assertTrustedManager(event);
-  const accountId = String(payload?.accountId || '');
-  const messageId = String(payload?.messageId || '');
-  const text = String(payload?.text || '').trim();
-  if (!isValidAccountId(accountId) || !messageId || messageId.length > 256 || !text || text.length > 5000) {
-    throw new Error('翻译请求参数无效');
+  const contents = getLiveWebContents(activeView);
+  if (!contents || translating || new URL(contents.getURL()).origin !== WA_ORIGIN) return false;
+  translating = true;
+  try {
+    const item = await contents.executeJavaScript('(' + scanIncoming.toString() + ')()');
+    if (!item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 5000 ||
+        typeof item.messageId !== 'string' || item.messageId.length > 256) return false;
+    const translated = await translateSpanishToChinese({ text: item.text, userDataPath: app.getPath('userData') });
+    if (contents !== getLiveWebContents(activeView) || appLock.locked || new URL(contents.getURL()).origin !== WA_ORIGIN) return false;
+    return contents.executeJavaScript(buildTranslationInsertScript(item.messageId, translated, item.text));
+  } finally {
+    translating = false;
   }
-  if (!readAccounts().some(item => item.id === accountId)) throw new Error('账号不存在');
-  const translated = await translateSpanishToChinese({ text, userDataPath: app.getPath('userData') });
-  const view = accountViews.get(accountId);
-  const win = accountWindows.get(accountId);
-  const contents = getLiveWebContents(view) || getLiveWebContents(win);
-  if (!contents || contents.isCrashed() || new URL(contents.getURL()).origin !== WA_ORIGIN) {
-    throw new Error('原 WhatsApp 消息页面已关闭，无法显示译文');
-  }
-  const inserted = await contents.executeJavaScript(buildTranslationInsertScript(messageId, translated));
-  if (!inserted) throw new Error('已完成翻译，但暂时找不到对应消息；请稍后重试');
-  return { translation: translated };
 });
 ipcMain.handle('accounts:reorder', (event, orderedIds) => {
   assertTrustedManager(event);

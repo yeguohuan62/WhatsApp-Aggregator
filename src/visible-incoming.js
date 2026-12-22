@@ -1,0 +1,27 @@
+function scanIncoming() {
+  const nodes = document.querySelectorAll('div.message-in, [data-id^="false_"]');
+  const seen = new Set();
+  for (const row of Array.from(nodes).reverse()) {
+    const node = row.closest('.message-in') || row.querySelector('.message-in') || row;
+    if (node.closest('.message-out, [data-id^="true_"]') || seen.has(node)) continue;
+    seen.add(node);
+    const box = node.getBoundingClientRect();
+    if (!box.width || box.bottom <= 0 || box.top >= innerHeight) continue;
+    const source = node.querySelector('[data-pre-plain-text] .selectable-text, .selectable-text, [data-testid="msg-text"]');
+    const text = (source?.innerText || source?.textContent || '').trim();
+    if (!text || text.length > 5000 || !/[a-záéíóúüñ]/i.test(text)) continue;
+    const key = node.closest('[data-id]')?.getAttribute('data-id') || '';
+    if (node.dataset.zqSource !== text || node.dataset.zqKey !== key) {
+      node.querySelector(':scope > .zq-translation-result')?.remove();
+      node.dataset.zqSource = text;
+      node.dataset.zqKey = key;
+      node.dataset.zqToken = crypto.randomUUID();
+      delete node.dataset.zqWait;
+    }
+    if (node.querySelector(':scope > .zq-translation-result') || Number(node.dataset.zqWait) > Date.now()) continue;
+    node.dataset.zqWait = String(Date.now() + 15000);
+    return { messageId: node.dataset.zqToken, text };
+  }
+  return null;
+}
+module.exports = scanIncoming;
