@@ -1,5 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+function subscribe(channel, callback) {
+  if (typeof callback !== 'function') throw new TypeError('事件回调必须是函数');
+  const listener = (_event, data) => callback(data);
+  ipcRenderer.on(channel, listener);
+  let subscribed = true;
+  return () => { if (!subscribed) return; subscribed = false; ipcRenderer.removeListener(channel, listener); };
+}
+
 contextBridge.exposeInMainWorld('waApp', {
   listAccounts: () => ipcRenderer.invoke('accounts:list'),
   showAccountContextMenu: (payload) => ipcRenderer.invoke('accounts:show-context-menu', payload),
@@ -23,10 +31,11 @@ contextBridge.exposeInMainWorld('waApp', {
   setLayoutWidths: (widths) => ipcRenderer.invoke('ui:set-layout-widths', widths),
   dialogOpen: () => ipcRenderer.invoke('ui:dialog-open'),
   dialogClose: () => ipcRenderer.invoke('ui:dialog-close'),
-  onAccountsUpdated: (callback) => ipcRenderer.on('accounts:updated', (_event, items) => callback(items)),
-  onAccountContextAction: (callback) => ipcRenderer.on('account:context-action', (_event, data) => callback(data)),
-  onAccountLoading: (callback) => ipcRenderer.on('account:loading', (_event, data) => callback(data)),
-  onAccountError: (callback) => ipcRenderer.on('account:error', (_event, data) => callback(data)),
-  onAccountUnread: (callback) => ipcRenderer.on('account:unread', (_event, data) => callback(data)),
-  onIncomingMessageForTranslation: (callback) => ipcRenderer.on('translation:incoming-message', (_event, data) => callback(data))
+  onAccountsUpdated: (callback) => subscribe('accounts:updated', callback),
+  onAccountContextAction: (callback) => subscribe('account:context-action', callback),
+  onAccountLoading: (callback) => subscribe('account:loading', callback),
+  onAccountLoaded: (callback) => subscribe('account:loaded', callback),
+  onAccountError: (callback) => subscribe('account:error', callback),
+  onAccountUnread: (callback) => subscribe('account:unread', callback),
+  onIncomingMessageForTranslation: (callback) => subscribe('translation:incoming-message', callback),
 });
