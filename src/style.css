@@ -39,10 +39,8 @@ button{transition:background .16s ease,border-color .16s ease,box-shadow .16s ea
 .side-link{width:100%;background:#20252c;border:1px solid #303740;color:#c3cad2;padding:8px;border-radius:9px;cursor:pointer;font-size:10px}
 .side-link:hover{background:#292f37;border-color:#3b444e}
 .workspace{position:relative;flex:1;min-width:0;background:#101216}
-.topbar{height:76px;position:absolute;z-index:2;left:0;right:0;top:0;background:rgba(25,28,33,.91);border-bottom:1px solid #2b3038;display:flex;align-items:center;justify-content:space-between;padding:0 23px;backdrop-filter:blur(18px)}
 .eyebrow{font-size:8px;letter-spacing:1.35px;color:#54d796;font-weight:750}
 .live-mark{color:#7e8b84;letter-spacing:.6px;margin-left:8px;font-size:7px}
-.topbar h1{font-size:16px;margin:5px 0 0;font-weight:650;letter-spacing:-.25px;color:#f0f2f5}
 .top-actions{display:flex;align-items:center;gap:8px}
 .status-pill{font-size:9px;color:#8de0b2;background:#183527;border:1px solid #2b5a40;border-radius:20px;padding:6px 10px}
 .tool-btn,.secondary{background:#252b33;border:1px solid #353d47;color:#dce1e7;padding:8px 11px;border-radius:8px;cursor:pointer;font-size:10px;box-shadow:0 1px 2px #0002}
@@ -70,10 +68,8 @@ input{display:block;width:100%;margin-top:7px;background:#12171c;border:1px soli
 input:focus{border-color:#46bd83;box-shadow:0 0 0 3px #35c98220}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 [hidden]{display:none!important}
-@media(max-width:760px){.sidebar{width:196px;flex-basis:196px;padding:14px 10px 10px}.topbar{padding:0 14px}.welcome h2{font-size:18px}}
 
 /* Compact workspace: no top header; WhatsApp view fills the area beside the sidebar. */
-.topbar{display:none!important}
 .welcome,.web-placeholder{top:0!important}
 .workspace{background:#101216}
 .context-menu{position:fixed;z-index:10000;min-width:150px;padding:5px;background:rgba(31,35,42,.97);border:1px solid #3b424c;border-radius:10px;box-shadow:0 12px 32px #0009;backdrop-filter:blur(16px)}
