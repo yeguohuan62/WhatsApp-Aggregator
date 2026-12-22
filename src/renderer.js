@@ -4,12 +4,14 @@ let activeId = null;
 const unreadAccounts = new Set();
 let editingId = null;
 let draggedAccountId = null;
-let dragJustEnded = false;
+let dragInProgress = false;
+let dragEndedAt = 0;
+let accountDialogSessionOpen = false;
+let accountDialogClosePromise = Promise.resolve();
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-function setStatus(_text) { /* Status is intentionally omitted from the compact workspace UI. */ }
 const photos = new Map();
 function avatarHtml(a) {
   const photo = photos.get(a.id);
@@ -27,7 +29,7 @@ function render() {
     </button>`).join('');
   $('accountNav').querySelectorAll('[data-id]').forEach(btn => {
     btn.addEventListener('click', () => {
-      if (dragJustEnded) { dragJustEnded = false; return; }
+      if (dragInProgress || Date.now() - dragEndedAt < 300) return;
       selectAccount(btn.dataset.id);
     });
     btn.addEventListener('contextmenu', async event => {
@@ -41,6 +43,7 @@ function render() {
     });
     btn.addEventListener('dragstart', event => {
       draggedAccountId = btn.dataset.id;
+      dragInProgress = true;
       btn.classList.add('dragging');
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', draggedAccountId);
@@ -78,8 +81,8 @@ function render() {
       }
     });
     btn.addEventListener('dragend', () => {
-      dragJustEnded = true;
-      setTimeout(() => { dragJustEnded = false; }, 0);
+      dragInProgress = false;
+      dragEndedAt = Date.now();
       draggedAccountId = null;
       $('accountNav').querySelectorAll('.dragging,.drag-over-top,.drag-over-bottom').forEach(node => node.classList.remove('dragging','drag-over-top','drag-over-bottom'));
     });
@@ -115,9 +118,7 @@ $('contextOpenWindow').addEventListener('click', async () => {
     alert(error.message || '无法打开独立账号窗口');
   }
 });
-$('contextDelete').addEventListener('click', async () => {
-  const id = $('accountContextMenu').dataset.accountId;
-  $('accountContextMenu').hidden = true;
+async function deleteActive(id) {
   const account = accounts.find(item => item.id === id);
   if (!account) return;
   const accepted = confirm(`确定删除账号“${account.name}”吗？删除后会关闭该账号的所有窗口、移除账号记录，并永久清除该账号的 WhatsApp 登录数据（Cookie、缓存和本地会话）。下次添加该账号时需要重新扫码登录。此操作无法撤销。`);
@@ -132,10 +133,15 @@ $('contextDelete').addEventListener('click', async () => {
       $('errorBox').hidden = true;
     }
     render();
-    setStatus('账号及 WhatsApp 登录数据已删除');
   } catch (error) {
     alert(error.message || '删除账号失败');
   }
+}
+
+$('contextDelete').addEventListener('click', async () => {
+  const id = $('accountContextMenu').dataset.accountId;
+  $('accountContextMenu').hidden = true;
+  try { await deleteActive(id); } catch (error) { alert(error.message || '删除账号失败'); }
 });
 $('contextClearSession').addEventListener('click', async () => {
   const id = $('accountContextMenu').dataset.accountId;
@@ -173,19 +179,18 @@ async function selectAccount(id) {
     $('welcome').hidden = true;
     $('errorBox').hidden = true;
     $('webPlaceholder').hidden = false;
-    setStatus('正在切换');
     await window.waApp.selectAccount(id);
   } catch (e) {
     $('webPlaceholder').hidden = true;
     $('errorBox').textContent = e.message;
     $('errorBox').hidden = false;
-    setStatus('加载失败');
   }
 }
 async function showDialog(account = null) {
   // The embedded WhatsApp WebContentsView sits above the manager page.
   // Temporarily detach it so the HTML dialog can appear above the whole workspace.
   await window.waApp.dialogOpen();
+  accountDialogSessionOpen = true;
   editingId = account?.id || null;
   $('dialogTitle').textContent = account ? '编辑账号' : '添加账号';
   $('accountId').value = account?.id || '';
@@ -198,13 +203,15 @@ async function showDialog(account = null) {
 $('addBtn').addEventListener('click', () => accounts.length >= 20 ? alert('最多管理 20 个账号') : showDialog());
 $('welcomeAddBtn').addEventListener('click', () => $('addBtn').click());
 async function closeDialog() {
-  $('accountDialog').close();
-  await window.waApp.dialogClose();
+  if ($('accountDialog').open) $('accountDialog').close();
+  await accountDialogClosePromise;
 }
 $('closeDialog').addEventListener('click', closeDialog);
 $('cancelDialog').addEventListener('click', closeDialog);
 $('accountDialog').addEventListener('close', () => {
-  window.waApp.dialogClose();
+  if (!accountDialogSessionOpen) return;
+  accountDialogSessionOpen = false;
+  accountDialogClosePromise = window.waApp.dialogClose().catch(error => console.error('恢复 WhatsApp 页面失败：', error));
 });
 $('accountForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -212,12 +219,11 @@ $('accountForm').addEventListener('submit', async (e) => {
   try {
     if (editingId) await window.waApp.updateAccount(data);
     else await window.waApp.addAccount(data);
-    $('accountDialog').close();
-    await window.waApp.dialogClose();
+    await closeDialog();
     const wasNew = !editingId;
     await reload();
     if (wasNew && accounts.length) await selectAccount(accounts[accounts.length - 1].id);
-    else setStatus('账号资料已保存');
+    else {}
   } catch (err) { alert(err.message); }
 });
 $('openDataBtn').addEventListener('click', () => window.waApp.openData());
@@ -232,8 +238,13 @@ window.waApp.onAccountContextAction(data => {
 });
 window.waApp.onAccountLoading(data => {
   if (data.id !== activeId) return;
+  $('webPlaceholder').hidden = false;
+  $('errorBox').hidden = true;
+});
+window.waApp.onAccountLoaded(data => {
+  if (data.id !== activeId) return;
   $('webPlaceholder').hidden = true;
-  setStatus('WhatsApp 已打开');
+  $('errorBox').hidden = true;
 });
 window.waApp.onAccountUnread(data => {
   if (!data?.id) return;
@@ -304,7 +315,6 @@ window.waApp.onAccountError(data => {
   $('webPlaceholder').hidden = true;
   $('errorBox').textContent = data.message;
   $('errorBox').hidden = false;
-  setStatus('页面异常');
 });
 reload();
 
