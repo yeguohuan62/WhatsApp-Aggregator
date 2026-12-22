@@ -457,6 +457,11 @@ function createAccountView(account) {
       managerWindow.webContents.send('account:loading', { id: account.id });
     }
   });
+  view.webContents.on('did-stop-loading', () => {
+    if (view.__waLoaded) return;
+    view.__waLoaded = true;
+    if (!isDestroyedSafely(managerWindow)) managerWindow.webContents.send('account:loaded', { id: account.id });
+  });
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     view.__waFailed = true;
@@ -483,8 +488,10 @@ function createAccountView(account) {
     if (!contents) return false;
     return contents.loadURL(WA_URL).then(() => {
       view.__waFailed = false;
-      view.__waLoaded = true;
-      if (!isDestroyedSafely(managerWindow)) managerWindow.webContents.send('account:loaded', { id: account.id });
+      if (!view.__waLoaded) {
+        view.__waLoaded = true;
+        if (!isDestroyedSafely(managerWindow)) managerWindow.webContents.send('account:loaded', { id: account.id });
+      }
       return true;
     });
   }).catch((error) => {
