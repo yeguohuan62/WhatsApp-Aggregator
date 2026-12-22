@@ -29,5 +29,5 @@ with tempfile.TemporaryDirectory() as d:
     result = subprocess.run([root/'python.exe',root/'portable.py'],cwd=d,
         input=json.dumps({'text':'Hola, buenos días. ¿Cómo estás?'}),encoding='utf-8',capture_output=True,timeout=90)
     print(result.stderr.encode('ascii','replace'), result.stdout.encode('ascii','replace'))
-    if result.returncode or not any('\u4e00' <= c <= '\u9fff' for c in json.loads(result.stdout)['translation']):
+    if result.returncode or '▁' in json.loads(result.stdout)['translation'] or not any('\u4e00' <= c <= '\u9fff' for c in json.loads(result.stdout)['translation']):
         raise RuntimeError('Offline translation failed')

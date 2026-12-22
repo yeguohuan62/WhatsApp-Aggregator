@@ -40,7 +40,7 @@ def translate(text, pair):
     output = ' '.join(tokenizer.decode(r.hypotheses[0]) for r in results).strip()
     if not output:
         raise ValueError('模型未返回译文')
-    return output
+    return output.replace('▁', ' ').strip()
 
 try:
     text = json.load(sys.stdin.buffer)['text']
