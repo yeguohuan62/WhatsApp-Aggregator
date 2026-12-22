@@ -698,6 +698,8 @@ ipcMain.handle('translation:setup', async (event) => {
   });
 });
 
+const translateIncoming = require('./translation-router').createRouter(text =>
+  translateSpanishToChinese({text, userDataPath:app.getPath('userData')}));
 let translating = false;
 ipcMain.handle('translation:scan', async event => {
   assertTrustedManager(event);
@@ -710,13 +712,14 @@ ipcMain.handle('translation:scan', async event => {
         typeof item.messageId !== 'string' || item.messageId.length > 256) return false;
     let translated;
     try {
-      translated = await translateSpanishToChinese({ text: item.text, userDataPath: app.getPath('userData') });
+      if (appLock.locked || contents !== getLiveWebContents(activeView) || !readyChat(contents)) return false;
+      translated = await translateIncoming(item.text);
     } catch (error) {
       throw new Error('离线引擎 · ' + error.message.slice(0,200));
     }
     if (contents !== getLiveWebContents(activeView) || appLock.locked || !readyChat(contents)) return false;
-    const inserted = await runInChat(contents, buildTranslationInsertScript(item.messageId, translated, item.text));
-    return inserted;
+    const inserted = await runInChat(contents, buildTranslationInsertScript(item.messageId, translated.text, item.text, translated.provider));
+    return inserted ? translated.provider : false;
   } finally {
     translating = false;
   }

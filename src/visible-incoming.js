@@ -7,8 +7,8 @@ function scanIncoming() {
     seen.add(node);
     const box = node.getBoundingClientRect();
     if (!box.width || box.bottom <= 0 || box.top >= innerHeight) continue;
-    const source = node.querySelector('[data-pre-plain-text] .selectable-text, .selectable-text, [data-testid="msg-text"]');
-    const body = source || node.querySelector('[data-pre-plain-text]');
+    const source = node.querySelector('.selectable-text:not([data-testid*=quoted] *), [data-testid=msg-text]:not([data-testid*=quoted] *)');
+    const body = source || node.querySelector('[data-pre-plain-text]:not(:has([data-testid*=quoted]))');
     const text = (body?.innerText || body?.textContent || '').trim();
     if (!text || text.length > 5000 || !/[a-záéíóúüñ]/i.test(text)) continue;
     const key = node.closest('[data-id]')?.getAttribute('data-id') || '';

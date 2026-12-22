@@ -242,14 +242,13 @@ window.waApp.onAccountUnread(data => {
   render();
 });
 
-// Incoming-only message capture telemetry. Message bodies remain in the local
-// process and are not rendered in the manager UI or sent to a remote service.
+// Google translates received text. The bundled engine handles failures.
 
 window.waApp.bundled().then(ready => {
   if (!ready) return;
   $('installTranslationEngine').style.display = 'none';
-  $('translationStatus').textContent = '离线翻译就绪';
-  document.querySelector('.translation-local-note').textContent = '仅翻译收到的文字';
+  $('translationStatus').textContent = '本地备用就绪';
+  document.querySelector('.translation-local-note').textContent = '收到的正文发往 Google';
 });
 $('installTranslationEngine').addEventListener('click', async () => {
   const button = $('installTranslationEngine');
@@ -260,7 +259,7 @@ $('installTranslationEngine').addEventListener('click', async () => {
   try {
     const result = await window.waApp.setupLocalTranslation();
     button.textContent = '本地引擎已安装';
-    if (status) status.textContent = '离线翻译就绪';
+    if (status) status.textContent = '本地备用就绪';
     if (result?.message) button.title = result.message;
   } catch (error) {
     button.textContent = '重新安装本地翻译引擎';
@@ -276,8 +275,9 @@ async function pollTranslations() {
   try {
     if (!activeId) return;
     const id = activeId;
-    if (await window.waApp.scanIncoming() && activeId === id) {
-      $('translationStatus').textContent = '已显示中文';
+    const provider = await window.waApp.scanIncoming();
+    if (provider && activeId === id) {
+      $('translationStatus').textContent = provider + ' 已翻译';
       $('translationStatus').title = '';
       $('engineError').hidden = true;
       delay = 100;

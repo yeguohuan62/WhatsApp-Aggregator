@@ -8,6 +8,11 @@ const scan = require(path.join(source,'visible-incoming'));
 const {readContact} = require(path.join(source,'contact'));
 const run = async () => {
   assert(local.hasBundle());
+  const router = require(path.join(source,'translation-router'));
+  try {
+    const sample = await router.google('Hola, buenos días. ¿Cómo estás?');
+    console.log('Google sample OK',sample);
+  } catch (err) { console.log('Google sample unavailable',err.name,err.message); }
   const win = new BrowserWindow({width:1200,height:740,show:false,webPreferences:{preload:path.join(source,'preload.js')}});
   const js = code => win.webContents.executeJavaScriptInIsolatedWorld(1007,[{code}]);
   ipcMain.handle('accounts:list',()=>Array.from({length:8},(_,i)=>({id:String(i),name:'Account '+i})));
@@ -42,7 +47,9 @@ const run = async () => {
   assert.equal(profile.number,'+5491112345678');
   assert.equal(profile.crop.width,32);
   const item = await js('('+scan.toString()+')()');
-  const result = await local.translateSpanishToChinese({text:item.text,userDataPath:app.getPath('userData')});
+  const fallback = router.createRouter(text=>local.translateSpanishToChinese({text,userDataPath:app.getPath('userData')}), async()=>({ok:false,status:429}));
+  const {text:result,provider} = await fallback(item.text);
+  assert.equal(provider,'本地');
   assert(await js(local.buildTranslationInsertScript(item.messageId,result,item.text)));
   const output = await js('document.querySelector(".zq-translation-text").innerText');
   console.log('Packaged translation',output);

@@ -36,7 +36,7 @@ function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
   });
 }
 
-function buildTranslationInsertScript(messageId, translation, sourceText) {
+function buildTranslationInsertScript(messageId, translation, sourceText, provider = '本地') {
   const idLiteral = JSON.stringify(messageId);
   const translationLiteral = JSON.stringify(translation);
   return '(() => {' +
@@ -45,13 +45,13 @@ function buildTranslationInsertScript(messageId, translation, sourceText) {
     'const nodes = Array.from(document.querySelectorAll("div.message-in, [data-zq-token]"));' +
     'const message = nodes.find(node => node.dataset.zqToken === messageId);' +
     'if (!message || message.closest(".message-out, [data-id^=true_]")) return false;' +
-    'const source = message.querySelector("[data-pre-plain-text] .selectable-text, .selectable-text, [data-testid=msg-text]") || message.querySelector("[data-pre-plain-text]");' +
+    'const source = message.querySelector(".selectable-text:not([data-testid*=quoted] *), [data-testid=msg-text]:not([data-testid*=quoted] *)") || message.querySelector("[data-pre-plain-text]:not(:has([data-testid*=quoted]))");' +
     'if ((source?.innerText || source?.textContent || "").trim() !== ' + JSON.stringify(sourceText) + ') return false;' +
     'let panel = message.querySelector(":scope > .zq-translation-result");' +
     'if (!panel) {' +
       'panel = document.createElement("div"); panel.className = "zq-translation-result";' +
       'panel.style.cssText = "margin:6px 0 0;padding:7px 9px;border-top:1px solid rgba(120,140,130,.22);font-size:12px;line-height:1.55;color:#a8e6c0;white-space:pre-wrap;overflow-wrap:anywhere;";' +
-      'const label = document.createElement("div"); label.textContent = "中文翻译"; label.style.cssText = "font-size:10px;font-weight:650;opacity:.75;margin-bottom:3px;";' +
+      'const label = document.createElement("div"); label.textContent = ' + JSON.stringify('中文 · ' + provider) + '; label.style.cssText = "font-size:10px;font-weight:650;opacity:.75;margin-bottom:3px;";' +
       'const body = document.createElement("div"); body.className = "zq-translation-text"; panel.append(label, body); message.appendChild(panel);' +
     '}' +
     'panel.querySelector(".zq-translation-text").textContent = translation; return true;' +
