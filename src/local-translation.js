@@ -4,7 +4,13 @@ const { execFile } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 
+const bundle = path.join(process.resourcesPath || __dirname, 'offline');
+function hasBundle() {
+  return ['portable.py', 'python.exe'].every(file => fs.existsSync(path.join(bundle, file)));
+}
+
 function pythonExecutable(userDataPath) {
+  if (hasBundle()) return path.join(bundle, 'python.exe');
   const candidate = path.join(userDataPath, 'translation', 'venv', 'Scripts', 'python.exe');
   return fs.existsSync(candidate) ? candidate : null;
 }
@@ -16,8 +22,8 @@ function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
     if (!python) { reject(new Error('本地翻译引擎尚未安装。请先运行 scripts/setup-local-translation.ps1。')); return; }
     const runtimeDir = path.join(userDataPath, 'translation');
     fs.mkdirSync(runtimeDir, { recursive: true });
-    const worker = path.join(runtimeDir, 'local-translation-worker.py');
-    fs.copyFileSync(path.join(__dirname, 'local-translation-worker.py'), worker);
+    const worker = hasBundle() ? path.join(bundle, 'portable.py') : path.join(runtimeDir, 'local-translation-worker.py');
+    if (!hasBundle()) fs.copyFileSync(path.join(__dirname, 'local-translation-worker.py'), worker);
     const child = execFile(python, [worker], { windowsHide: true, timeout: timeoutMs, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
       let result;
       try { result = JSON.parse(String(stdout || '').trim()); }
@@ -49,4 +55,4 @@ function buildTranslationInsertScript(messageId, translation) {
   '})()';
 }
 
-module.exports = { pythonExecutable, translateSpanishToChinese, buildTranslationInsertScript };
+module.exports = { hasBundle, pythonExecutable, translateSpanishToChinese, buildTranslationInsertScript };

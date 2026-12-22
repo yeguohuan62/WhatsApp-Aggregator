@@ -663,6 +663,10 @@ ipcMain.handle('accounts:list', (event) => {
   return readAccounts();
 });
 
+ipcMain.handle('translation:bundled', event => {
+  assertTrustedManager(event);
+  return require('./local-translation').hasBundle();
+});
 ipcMain.handle('translation:setup', async (event) => {
   assertTrustedManager(event);
   const targetDir = path.join(app.getPath('userData'), 'translation');
