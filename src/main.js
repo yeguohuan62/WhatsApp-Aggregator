@@ -422,7 +422,7 @@ function createAccountView(account) {
       webSecurity: true,
       allowRunningInsecureContent: false,
       webviewTag: false,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
     }
   });
 
@@ -533,7 +533,7 @@ function openAccountWindow(account) {
       webSecurity: true,
       allowRunningInsecureContent: false,
       webviewTag: false,
-      backgroundThrottling: false
+      backgroundThrottling: true
     }
   });
 
@@ -650,13 +650,15 @@ ipcMain.handle('accounts:list', (event) => {
 });
 
 const {readyChat, runInChat} = require('./chat-page');
+const photoRefresh = new WeakMap();
 ipcMain.handle('contact:read', async event => {
   assertTrustedManager(event);
   const contents = getLiveWebContents(activeView);
   const account = activeAccountId;
   if (!contents || !readyChat(contents)) return null;
   const {readContact, details} = require('./contact');
-  const info = await runInChat(contents,'(' + readContact.toString() + ')()');
+  const refresh = (photoRefresh.get(contents) || 0) <= Date.now();
+  const info = await runInChat(contents,'(' + readContact.toString() + ')('+refresh+')');
   if (!info || contents !== getLiveWebContents(activeView) || appLock.locked) return null;
   if (!info.photo && info.crop) {
     const {x,y,width,height} = info.crop;
@@ -668,6 +670,7 @@ ipcMain.handle('contact:read', async event => {
     }
   }
   if (contents !== getLiveWebContents(activeView) || appLock.locked) return null;
+  if (refresh) photoRefresh.set(contents,Date.now()+(info.photo ? 60000 : 7000));
   return {account, ...details(info)};
 });
 ipcMain.handle('translation:bundled', event => {
@@ -698,8 +701,12 @@ ipcMain.handle('translation:setup', async (event) => {
   });
 });
 
-const translateIncoming = require('./translation-router').createRouter(text =>
-  translateSpanishToChinese({text, userDataPath:app.getPath('userData')}));
+let localQueue = Promise.resolve();
+const translateIncoming = require('./translation-router').createRouter(text => {
+  const job = localQueue.then(() => translateSpanishToChinese({text, userDataPath:app.getPath('userData')}));
+  localQueue = job.catch(()=>{});
+  return job;
+});
 const {translateHistory} = require('./history');
 let translating = false;
 ipcMain.handle('translation:scan', async event => {
@@ -708,7 +715,9 @@ ipcMain.handle('translation:scan', async event => {
   if (!contents || translating || !readyChat(contents)) return false;
   translating = true;
   try {
-    const items = await runInChat(contents,'(' + scanIncoming.toString() + ')(true)');
+    const scan = await runInChat(contents,'(() => { const items = (' + scanIncoming.toString() + ')(true); return {items,count:globalThis.__zqQueue.count}; })()');
+    if (scan?.count === 0) return 'empty';
+    const items = scan?.items;
     if (!Array.isArray(items) || !items.length) return false;
     const active = () => !appLock.locked && contents === getLiveWebContents(activeView) && readyChat(contents);
     const results = await Promise.allSettled(items.map(async item => {

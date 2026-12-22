@@ -26,3 +26,11 @@ test('group never uses the group ID as phone and allows selecting a sender',()=>
   ctx.select({target:{closest:()=>row}});
   assert.equal(run().number,'+5491112345678');
 });
+test('private LID chat reads number from incoming sender metadata without searching unrelated chats',()=>{
+  const sender = {getAttribute:()=> '[17:04, 22/12/2026] +54 9 11 1234-5678: '};
+  const main = {querySelector:()=>({querySelector:s=>s.startsWith('span')?{textContent:'Contacto'}:null,querySelectorAll:()=>[]}),
+    querySelectorAll:s=>s==='[data-id]'?[{dataset:{id:'false_123456789@lid_x'}}]:[sender]};
+  const ctx={document:{querySelector:s=>s==='#main'?main:null}};
+  const info=require('node:vm').runInNewContext('('+readContact.toString()+')(false)',ctx);
+  assert.equal(info.number,'+5491112345678');
+});

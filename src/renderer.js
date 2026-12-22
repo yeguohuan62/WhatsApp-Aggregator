@@ -276,7 +276,9 @@ async function pollTranslations() {
     if (!activeId) return;
     const id = activeId;
     const provider = await window.waApp.scanIncoming();
-    if (provider && activeId === id) {
+    if (provider === 'empty' && activeId === id) {
+      $('translationStatus').textContent = '未识别到消息';
+    } else if (provider && activeId === id) {
       $('translationStatus').textContent = provider + ' 已翻译';
       $('translationStatus').title = '';
       $('engineError').hidden = true;

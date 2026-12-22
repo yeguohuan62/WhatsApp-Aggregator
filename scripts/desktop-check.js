@@ -61,7 +61,21 @@ const run = async () => {
   for (const msg of both) assert(await js(local.buildTranslationInsertScript(msg.messageId,'测试',msg.text)));
   assert.equal(await js('document.querySelectorAll(".zq-translation-text").length'),3);
   assert.equal(await js('('+scan.toString()+')()'),null);
-  console.log('Incoming, outgoing and offscreen insertion passed');
+  await js(`document.querySelector('#main').insertAdjacentHTML('beforeend',
+    '<div data-pre-plain-text="17:04"><span dir="ltr">Genial. Gracias por tu atencion</span></div>');void 0`);
+  const legacy = await js('('+scan.toString()+')(true)');
+  assert.equal(legacy.length,1);
+  assert.equal(legacy[0].text,'Genial. Gracias por tu atencion');
+  assert(await js(local.buildTranslationInsertScript(legacy[0].messageId,'太好了，谢谢你的关注。',legacy[0].text)));
+  const checks = await js(`(()=>{
+    const original = document.querySelectorAll;
+    let scans=0;
+    document.querySelectorAll = function(...args){scans++;return original.apply(this,args)};
+    try { for(let i=0;i<30;i++) (${scan.toString()})(true); } finally {document.querySelectorAll=original}
+    return scans;
+  })()`);
+  assert.equal(checks,0);
+  console.log('Incoming, outgoing, history and metadata-only messages passed. Idle scans:',checks);
   assert(/[\u4e00-\u9fff]/.test(output));
 };
 setTimeout(()=>app.exit(1),100000);

@@ -45,8 +45,8 @@ function buildTranslationInsertScript(messageId, translation, sourceText, provid
     'const nodes = Array.from(document.querySelectorAll("div.message-in, div.message-out, [data-zq-token]"));' +
     'const message = nodes.find(node => node.dataset.zqToken === messageId);' +
     'if (!message || message.closest("[contenteditable=true]")) return false;' +
-    'const source = message.querySelector(".selectable-text:not([data-testid*=quoted] *), [data-testid=msg-text]:not([data-testid*=quoted] *)") || message.querySelector("[data-pre-plain-text]:not(:has([data-testid*=quoted]))");' +
-    'if ((source?.innerText || source?.textContent || "").trim() !== ' + JSON.stringify(sourceText) + ') return false;' +
+    'const source = message.querySelector(".selectable-text:not([data-testid*=quoted] *), [data-testid=msg-text]:not([data-testid*=quoted] *)") || (message.matches?.("[data-pre-plain-text]") ? message : null) || message.querySelector("[data-pre-plain-text]:not(:has([data-testid*=quoted]))");' +
+    'if ((source?.textContent || source?.innerText || "").trim() !== ' + JSON.stringify(sourceText) + ') return false;' +
     'let panel = message.querySelector(":scope > .zq-translation-result");' +
     'if (!panel) {' +
       'panel = document.createElement("div"); panel.className = "zq-translation-result";' +

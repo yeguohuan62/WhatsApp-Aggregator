@@ -1,15 +1,15 @@
-function readContact() {
+function readContact(withAvatar = true) {
   const main = document.querySelector('#main');
   const header = main?.querySelector('header');
   // The account picture sits at the bottom of the narrow WhatsApp toolbar.
-  const avatar = [...document.querySelectorAll('img, canvas, [role="img"], [style*="background-image"]')].filter(img => {
+  const avatar = withAvatar && [...document.querySelectorAll('img, canvas, [role="img"], [style*="background-image"]')].filter(img => {
     if (img.closest('#main, #pane-side')) return false;
     const r = img.getBoundingClientRect();
     return r.width >= 18 && r.width <= 68 && r.left >= 0 && r.right <= 84 &&
       r.bottom <= innerHeight && r.top > innerHeight - 110;
   }).sort((a,b) => b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];
   let photo = '', crop;
-  const bounds = avatar?.getBoundingClientRect();
+  const bounds = avatar && avatar.getBoundingClientRect();
   if (bounds) {
     const width = Math.round(Math.min(bounds.width,bounds.height));
     crop = {x:Math.round(bounds.left), y:Math.round(bounds.top), width, height:width};
@@ -38,6 +38,16 @@ function readContact() {
       number = phone(el.textContent);
       if (number) break;
     }
+  }
+  if (!number && !group && (key.endsWith('@lid') || key.endsWith('@c.us') || key.endsWith('@s.whatsapp.net'))) {
+    const senders = new Set();
+    for (const el of main.querySelectorAll('.message-in [data-pre-plain-text], [data-id^="false_"] [data-pre-plain-text]')) {
+      const meta = el.getAttribute?.('data-pre-plain-text') || '';
+      const match = meta.match(/\]\s*([^:]+):\s*$/u);
+      if (match) senders.add(match[1].trim());
+      if (senders.size>1) break;
+    }
+    if (senders.size===1) number = phone([...senders][0]);
   }
   let name = title;
   let contact = key;
@@ -81,8 +91,8 @@ function readContact() {
         close?.closest('button,[role="button"]')?.click();
         state.opened = 0;
       }
-    } else if (!pane && !number && !state.done && key && Date.now()-state.started>900 &&
-        !document.querySelector('[role="dialog"]') && !document.activeElement?.isContentEditable) {
+    } else if (!pane && !number && !state.done && Date.now()-state.started>900 &&
+        !document.querySelector('[role="dialog"]') && !(document.activeElement?.isContentEditable && document.activeElement?.textContent.trim())) {
       const label = header.querySelector('span[title], span[dir="auto"]');
       if (label && !label.closest('button')) {
         state.done = true;
