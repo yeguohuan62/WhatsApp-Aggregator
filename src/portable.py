@@ -7,11 +7,31 @@ def offline(event, args):
 sys.addaudithook(offline)
 root = pathlib.Path(__file__).parent
 
+class Bpe:
+    def __init__(self, directory, pair):
+        from sacremoses import MosesTokenizer, MosesDetokenizer, MosesPunctNormalizer
+        from subword_nmt.apply_bpe import BPE
+        source, target = pair.split('_')
+        self.token = MosesTokenizer(lang=source)
+        self.norm = MosesPunctNormalizer(lang=source)
+        self.detoken = MosesDetokenizer(lang=target)
+        with (directory/'bpe.model').open(encoding='utf8') as stream:
+            self.bpe = BPE(stream)
+
+    def encode(self, text, out_type=str):
+        return self.bpe.segment_tokens(self.token.tokenize(self.norm.normalize(text)))
+
+    def decode(self, tokens):
+        return self.detoken.detokenize(' '.join(tokens).replace('@@ ', '').split())
+
 def translate(text, pair):
     import ctranslate2
     import sentencepiece
     directory = next(root.glob('translate-' + pair + '*'))
-    tokenizer = sentencepiece.SentencePieceProcessor(model_file=str(directory/'sentencepiece.model'))
+    if (directory/'bpe.model').exists():
+        tokenizer = Bpe(directory, pair)
+    else:
+        tokenizer = sentencepiece.SentencePieceProcessor(model_proto=(directory/'sentencepiece.model').read_bytes())
     translator = ctranslate2.Translator(str(directory/'model'), device='cpu', intra_threads=2)
     segments = re.split(r'(?<=[.!?。！？])\s+|\n+', text)
     tokens = [tokenizer.encode(s, out_type=str) for s in segments if s.strip()]

@@ -20,7 +20,7 @@ fetch('https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip')
 print('2/4 CPU runtime', flush=True)
 subprocess.run([sys.executable,'-m','pip','install','--target',str(root),'--upgrade','--only-binary=:all:',
                 '--python-version','3.11','--platform','win_amd64','--implementation','cp','--abi','cp311',
-                'ctranslate2==4.6.0','sentencepiece==0.2.1','numpy==1.26.4','pyyaml==6.0.2','setuptools==78.1.1'],check=True)
+                'sacremoses==0.1.1','subword-nmt==0.3.8','ctranslate2==4.6.0','sentencepiece==0.2.1','numpy==1.26.4','pyyaml==6.0.2','setuptools==78.1.1'],check=True)
 for n,pair in enumerate(['es_en','en_zh'],3):
     print(f'{n}/4 {pair}',flush=True)
     fetch(f'https://argos-net.com/v1/translate-{pair}-1_9.argosmodel')
