@@ -186,16 +186,6 @@ async function showDialog(account = null) {
   $('accountDialog').showModal();
   $('accountName').focus();
 }
-async function deleteActive() {
-  const a = accounts.find(x => x.id === activeId);
-  if (!a || !confirm(`删除账号“${a.name}”的管理记录？本地登录会话文件不会自动删除。`)) return;
-  await window.waApp.deleteAccount(a.id);
-  activeId = null;
-  $('welcome').hidden = false;
-  $('webPlaceholder').hidden = true;
-  await reload();
-  setStatus('账号已删除');
-}
 $('addBtn').addEventListener('click', () => accounts.length >= 20 ? alert('最多管理 20 个账号') : showDialog());
 $('welcomeAddBtn').addEventListener('click', () => $('addBtn').click());
 async function closeDialog() {
@@ -283,7 +273,10 @@ window.waApp.onIncomingMessageForTranslation(async data => {
     if (status && data.accountId === activeId) status.textContent = `已翻译 ${next} 条`;
   } catch (error) {
     if (status && data.accountId === activeId) {
-      status.textContent = '翻译未完成';
+      const reason = String(error.message || '');
+      status.textContent = reason.includes('尚未安装') ? '请点击下方安装本地翻译引擎'
+        : reason.includes('超时') ? '翻译超时，请稍后重试'
+        : '翻译失败，悬停查看详情';
       status.title = error.message || '本地翻译失败';
     }
   }

@@ -301,7 +301,22 @@ function configureWhatsAppSession(ses) {
     return isAllowedPermission(origin, permission);
   });
 }
-async function clearAccountSession(id) {
+const clearingAccounts = new Set();
+async function clearAccountSession(id, removeRecord = false) {
+  if (clearingAccounts.has(id)) throw new Error('正在清理该账号，请稍候');
+  clearingAccounts.add(id);
+  try {
+    await clearSessionData(id);
+    if (!removeRecord) return true;
+    const next = readAccounts().filter(x => x.id !== id);
+    writeAccounts(next);
+    sendAccounts();
+    return next;
+  } finally {
+    clearingAccounts.delete(id);
+  }
+}
+async function clearSessionData(id) {
   const partition = accountPartition(id);
   const win = accountWindows.get(id);
   if (win && !isDestroyedSafely(win)) {
@@ -318,8 +333,7 @@ async function clearAccountSession(id) {
     }
     const contents = getLiveWebContents(view);
     if (contents) {
-      contents.destroy();
-      if (!isDestroyedSafely(contents)) throw new Error('账号页面未能关闭，登录数据未清理');
+      await require('./close-page')(contents);
     }
     accountViews.delete(id);
   }
@@ -469,6 +483,7 @@ function createAccountView(account) {
   return view;
 }
 function showAccountView(account) {
+  if (clearingAccounts.has(account.id)) return;
   if (appLock?.locked) return;
   clearUnreadState(account.id);
   if (!managerWindow || isDestroyedSafely(managerWindow)) return;
@@ -502,6 +517,7 @@ function showAccountView(account) {
 }
 
 function openAccountWindow(account) {
+  if (clearingAccounts.has(account.id)) return;
   if (appLock?.locked) return;
   clearUnreadState(account.id);
   const existing = accountWindows.get(account.id);
@@ -768,12 +784,7 @@ ipcMain.handle('accounts:delete', async (event, id) => {
   // Delete the account's isolated WhatsApp session before removing its account record.
   // If clearing fails, keep the record so the user can retry instead of silently
   // leaving orphaned login data behind.
-  await clearAccountSession(id);
-
-  const next = readAccounts().filter(x => x.id !== id);
-  writeAccounts(next);
-  sendAccounts();
-  return next;
+  return clearAccountSession(id, true);
 });
 ipcMain.handle('accounts:clear-session', async (event, id) => {
   assertTrustedManager(event);
