@@ -1361,3 +1361,42 @@ html[data-theme="light"]{--desk:#f2f5f9;--panel:white;--rule:#dce4ed;--ink:#152b
 .client select[hidden]{display:none}
 .auto-line{font-size:13px}.auto-line+.auto-line{margin-top:9px;font-size:12px}
 .shell .translation-local-note{margin:0;font-size:11px}
+
+/* Account tabs occupy the top row. Keep the native chat viewport aligned. */
+body .shell{display:grid!important;grid-template-columns:minmax(0,1fr) 28px calc(var(--right-rail-width) - 28px);grid-template-rows:72px minmax(0,1fr);gap:0!important;padding:0!important;border:0!important;background:var(--desk)}
+body .shell.utility-collapsed{grid-template-columns:minmax(0,1fr) 28px}
+.shell .account-dock{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 16px;min-width:0;border-bottom:1px solid var(--rule);background:var(--desk)}
+.account-dock .brand{display:flex;align-items:center;padding:0;margin:0;gap:10px;flex:none;width:auto;border:0;background:none;box-shadow:none}
+.account-dock .brand-icon{width:32px;height:32px}
+.account-dock .brand-copy b{font-size:13px}
+.account-dock .brand-copy small,.account-dock .side-heading>span:first-child,.account-dock .theme-label,.account-dock .theme-state,.account-dock .drag-handle{display:none!important}
+.account-dock .side-heading{margin:0;padding:0;flex:none}
+.account-dock #totalCount{background:none;border:none;color:var(--muted);padding:0 8px}
+.account-dock #accountNav{display:flex;flex:1;flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;min-width:0;gap:5px;scrollbar-width:none;padding:0;margin:0;height:64px}
+.account-dock #accountNav .nav-item{position:relative;display:flex;align-items:center;flex:0 0 132px;width:132px;height:52px;min-height:0;border:1px solid transparent;border-radius:10px;gap:9px;padding:6px 10px;text-align:left}
+.account-dock #accountNav .nav-item.active{background:var(--panel);box-shadow:inset 0 -3px var(--accent);border-color:var(--rule)}
+.account-dock .nav-item .nav-avatar{width:33px;height:33px;flex:0 0 33px;display:grid;place-items:center;background:var(--rule)}
+.account-dock .nav-label :is(b,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.account-dock .nav-unread-dot{position:absolute;top:6px;left:34px}
+.account-dock>button{margin:0!important;display:grid;place-items:center;flex:none;width:30px;height:34px;padding:0;border:none;border-radius:9px;background:transparent;color:var(--muted);font-size:21px}
+.account-dock>button:hover{background:var(--rule);color:var(--ink)}
+.account-dock #addBtn{order:3;width:38px;height:38px;display:flex;align-items:center;padding:0;font-size:0;gap:0;background:var(--accent);color:var(--desk)}
+.account-dock #addBtn span{font-size:22px}
+.account-dock #themeToggle{order:4;width:38px;height:38px;display:grid;padding:0}
+.shell .workspace{grid-column:1;grid-row:2;min-width:0!important;width:auto!important;height:auto!important}
+.shell .right-rail-control{grid-column:2;grid-row:2;height:100%;background:var(--desk)}
+.shell:not(.utility-collapsed) .utility-sidebar{grid-column:3;grid-row:2;min-height:0;display:flex;height:auto!important;overflow:auto;padding:0 18px 14px 0;justify-content:space-between}
+.utility-sidebar .utility-top{gap:0}
+.utility-sidebar .client,.shell .utility-sidebar .translation-card,.shell .utility-sidebar .side-link{padding:16px 0;background:none!important;border:0;border-radius:0;border-bottom:1px solid var(--rule);box-shadow:none}
+.client .client-head{font-size:13px;color:var(--muted);font-weight:500}
+.client #clientName{font-size:21px;white-space:normal;overflow-wrap:anywhere;line-height:1.3;margin:16px 0 20px;max-height:82px;overflow:auto}
+.client .detail{border:none;padding:6px 0}
+.client #clientTime{font-size:16px;letter-spacing:.3px}
+.client label{border-top:1px solid var(--rule);padding-top:17px}
+.client #clientNote{background:var(--panel);border:1px solid var(--rule);border-radius:10px;min-height:clamp(100px,20vh,280px);line-height:1.8;padding:12px}
+#phoneForm:not([hidden]){display:flex;gap:5px;margin:6px 0}
+#phoneForm input{min-width:0;flex:1;background:var(--field);color:var(--ink);padding:7px;border-radius:6px;border:1px solid var(--rule)}
+#phoneForm button{background:var(--rule);color:var(--ink);padding:5px 12px;border:none;border-radius:6px}
+#engineError{color:#df855a;font-size:12px;overflow-wrap:anywhere;user-select:text}
+.shell .utility-sidebar .quick-replies-button{color:var(--accent);font-weight:600}
+.shell .utility-sidebar #openDataBtn{font-size:12px;color:var(--muted);border:none}

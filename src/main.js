@@ -367,13 +367,13 @@ let managerLayoutWidths = { left: 286, right: 260 };
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
   const inset = 8;
-  const leftRail = managerLayoutWidths.left;
+  const leftRail = 0;
   const rightRail = managerLayoutWidths.right === 0 ? 28 : managerLayoutWidths.right;
   return {
     x: inset + leftRail,
-    y: inset,
+    y: inset + 72,
     width: Math.max(240, width - leftRail - rightRail - inset * 2),
-    height: Math.max(240, height - inset * 2)
+    height: Math.max(240, height - inset * 2 - 72)
   };
 }
 function detachActiveView() {
@@ -649,6 +649,10 @@ ipcMain.handle('accounts:list', (event) => {
   return readAccounts();
 });
 
+ipcMain.handle('contact:number', (event, number) => {
+  assertTrustedManager(event);
+  return require('./contact').details({number});
+});
 ipcMain.handle('contact:read', async event => {
   assertTrustedManager(event);
   const contents = getLiveWebContents(activeView);
@@ -697,7 +701,12 @@ ipcMain.handle('translation:scan', async event => {
     const item = await contents.executeJavaScript('(' + scanIncoming.toString() + ')()');
     if (!item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 5000 ||
         typeof item.messageId !== 'string' || item.messageId.length > 256) return false;
-    const translated = await translateSpanishToChinese({ text: item.text, userDataPath: app.getPath('userData') });
+    let translated;
+    try {
+      translated = await translateSpanishToChinese({ text: item.text, userDataPath: app.getPath('userData') });
+    } catch (error) {
+      throw new Error('离线引擎 · ' + error.message.slice(0,200));
+    }
     if (contents !== getLiveWebContents(activeView) || appLock.locked || new URL(contents.getURL()).origin !== WA_ORIGIN) return false;
     return contents.executeJavaScript(buildTranslationInsertScript(item.messageId, translated, item.text));
   } finally {

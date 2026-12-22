@@ -4,7 +4,7 @@ const { execFile } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const bundle = path.join(process.resourcesPath || __dirname, 'offline');
+const bundle = path.join(path.basename(path.dirname(__dirname)) === 'app.asar' ? path.resolve(__dirname, '..', '..') : process.resourcesPath || __dirname, 'offline');
 function hasBundle() {
   return ['portable.py', 'python.exe'].every(file => fs.existsSync(path.join(bundle, file)));
 }
@@ -21,7 +21,7 @@ function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
     const python = pythonExecutable(userDataPath);
     if (!python) { reject(new Error('本地翻译引擎尚未安装。请先运行 scripts/setup-local-translation.ps1。')); return; }
     const runtimeDir = path.join(userDataPath, 'translation');
-    fs.mkdirSync(runtimeDir, { recursive: true });
+    if (!hasBundle()) fs.mkdirSync(runtimeDir, { recursive: true });
     const worker = hasBundle() ? path.join(bundle, 'portable.py') : path.join(runtimeDir, 'local-translation-worker.py');
     if (!hasBundle()) fs.copyFileSync(path.join(__dirname, 'local-translation-worker.py'), worker);
     const child = execFile(python, [worker], { windowsHide: true, timeout: timeoutMs, maxBuffer: 1024 * 1024 }, (error, stdout, stderr) => {
@@ -31,6 +31,7 @@ function translateSpanishToChinese({ text, userDataPath, timeoutMs = 60000 }) {
       if (error || !result.ok || typeof result.translation !== 'string') { reject(new Error(result.error || (error && error.message) || '本地翻译失败')); return; }
       resolve(result.translation);
     });
+    child.stdin.on('error', () => {});
     child.stdin.end(JSON.stringify({ text }));
   });
 }

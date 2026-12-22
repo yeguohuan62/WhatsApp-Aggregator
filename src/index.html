@@ -9,19 +9,18 @@
 </head>
 <body>
   <div class="shell">
-    <aside class="sidebar">
+    <header class="account-dock">
       <div class="brand"><img class="brand-icon" src="assets/dragon-logo.svg" alt="卓子强龙形标志"><div class="brand-copy"><b>卓子强出品</b><small>账号工作台</small><small class="brand-contact">✈@zhuoziqiang</small></div></div>
       <button id="themeToggle" class="theme-toggle" type="button" aria-label="切换浅色主题" title="切换浅色主题"><span class="theme-icon">☼</span><span class="theme-label">浅色外观</span><span class="theme-state">OFF</span></button>
-      <button id="addBtn" class="add-account"><span class="add-symbol">＋</span> 添加账号 <kbd>Ctrl N</kbd></button>
+      <button id="addBtn" title="添加账号" aria-label="添加账号" class="add-account"><span class="add-symbol">＋</span> 添加账号 <kbd>Ctrl N</kbd></button>
       <div class="side-heading"><span>账号空间</span><span id="totalCount">0 / 20</span></div>
-      <div id="accountNav" class="account-nav"></div>
-    </aside>
-    <div class="layout-splitter left-splitter" role="separator" aria-orientation="vertical" aria-label="调整账号栏宽度" tabindex="0" data-split="left"></div>
+      <button id="previous" aria-label="上一组账号">‹</button><div id="accountNav" class="account-nav"></div><button id="next" aria-label="下一组账号">›</button>
+    </header>
     <main class="workspace">
       <section id="welcome" class="welcome">
         <img class="welcome-mark" src="assets/dragon-logo.svg" alt="卓子强龙形标志">
         <div class="welcome-eyebrow">YOUR MESSAGING WORKSPACE</div><h2>所有账号，一个工作空间</h2>
-        <p>从左侧选择账号开始使用。每个账号拥有独立登录空间，已打开的页面会持续保留。</p>
+        <p>从顶部选择账号开始使用。每个账号拥有独立登录空间，已打开的页面会持续保留。</p>
         <button id="welcomeAddBtn" class="primary">＋ 添加第一个账号</button>
         <div class="tips">不启用自动休眠或页面缓存淘汰。账号页面会持续运行，直到你关闭程序或删除账号。</div>
       </section>
@@ -35,18 +34,19 @@
     <aside class="utility-sidebar" aria-label="功能与状态">
       <div class="utility-top">
         <section class="client">
-          <div class="client-head">客户资料 <small id="chatKind">等待会话</small></div>
+          <div class="client-head">联系人 <small id="chatKind">等待会话</small></div>
           <strong id="clientName">请选择聊天</strong>
           <div class="detail"><span>电话</span><b id="clientPhone">—</b></div>
+          <form id="phoneForm" hidden><input id="manualPhone" placeholder="+54 …" aria-label="手动补充国际号码" maxlength="24"><button>保存</button></form>
           <div class="detail"><span>号码地区</span><b id="clientRegion">—</b></div>
           <div class="detail"><span>当地时间</span><b id="clientTime">—</b></div>
           <select id="clientZone" aria-label="选择客户时区" hidden></select>
           <small id="clientHint">按号码归属地估算时间</small>
-          <label for="clientNote">客户备注 <small id="noteStatus">仅本机保存</small></label>
-          <textarea id="clientNote" maxlength="3000" disabled placeholder="记录需求、偏好和下次跟进时间…"></textarea>
+          <label for="clientNote">跟进笔记 <small id="noteStatus">仅本机保存</small></label>
+          <textarea id="clientNote" maxlength="3000" disabled placeholder="写下客户需求或下次跟进计划…"></textarea>
         </section>
-        <section class="translation-card">
-          <div class="auto-line"><b>自动翻译</b><span>西班牙语 → 中文</span></div>
+        <section class="translation-card"><div id="engineError" hidden></div>
+          <div class="auto-line"><b>离线翻译</b><span>西班牙语 → 中文</span></div>
           <div class="auto-line"><small class="translation-local-note">本地引擎</small><span id="translationStatus">正在检测</span></div>
           <button id="installTranslationEngine" class="side-link translation-install" type="button">安装本地翻译引擎</button>
         </section>

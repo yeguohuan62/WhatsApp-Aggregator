@@ -15,7 +15,7 @@ function scanIncoming() {
       node.querySelector(':scope > .zq-translation-result')?.remove();
       node.dataset.zqSource = text;
       node.dataset.zqKey = key;
-      node.dataset.zqToken = crypto.randomUUID();
+      node.dataset.zqToken = crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
       delete node.dataset.zqWait;
     }
     if (node.querySelector(':scope > .zq-translation-result') || Number(node.dataset.zqWait) > Date.now()) continue;

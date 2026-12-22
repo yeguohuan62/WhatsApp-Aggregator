@@ -7,7 +7,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "dist": "python scripts/bundle.py && electron-builder --win nsis --publish never",
+    "dist": "python scripts/bundle.py && electron-builder --win nsis --publish never && electron scripts/desktop-check.js",
     "audit": "npm audit --omit=peer --audit-level=moderate",
     "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/security.js && node --check src/notification-policy.js && node --check src/quick-replies.js && node --check src/proxy-config.js && node --check src/whatsapp-message-observer.js && node --check src/local-translation.js",
     "test": "node --test"

@@ -30,5 +30,5 @@ test('native WhatsApp view bounds respect the rounded frame inset and collapsed 
   assert.match(main, /const inset = 8/);
   assert.match(main, /x: inset \+ leftRail/);
   assert.match(main, /rightRail = managerLayoutWidths\.right === 0 \? 28/);
-  assert.match(main, /height: Math\.max\(240, height - inset \* 2\)/);
+  assert.match(main, /height: Math\.max\(240, height - inset \* 2 - 72\)/);
 });

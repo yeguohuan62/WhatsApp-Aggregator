@@ -1,7 +1,13 @@
 function readContact() {
   const main = document.querySelector('#main');
   const header = main?.querySelector('header');
-  const avatar = document.querySelector('nav img, [data-testid="menu-bar-profile"] img, [data-icon="settings-refreshed"] ~ button img, [aria-label="个人资料"] img, [aria-label="Profile"] img, [aria-label="Perfil"] img');
+  // The account picture sits at the bottom of the narrow WhatsApp toolbar.
+  const avatar = [...document.querySelectorAll('img')].filter(img => {
+    if (img.closest('#main, #pane-side, [role="listitem"], [data-id]')) return false;
+    const r = img.getBoundingClientRect();
+    return r.width >= 18 && r.width <= 68 && r.left >= 0 && r.right <= 84 &&
+      r.bottom <= innerHeight && r.top > innerHeight - 110;
+  }).sort((a,b) => b.getBoundingClientRect().bottom-a.getBoundingClientRect().bottom)[0];
   let photo = '';
   if (avatar?.naturalWidth) {
     try {
@@ -22,6 +28,12 @@ function readContact() {
   };
   const jidPhone = value => /^(\d{7,15})@(c\.us|s\.whatsapp\.net)$/.test(value) ? '+'+value.split('@')[0] : '';
   let number = group ? '' : jidPhone(key) || phone(title);
+  if (!group && !number) {
+    for (const el of header.querySelectorAll('span[title],span[dir]')) {
+      number = phone(el.textContent);
+      if (number) break;
+    }
+  }
   let name = title;
   let contact = key;
   if (group) {
@@ -46,6 +58,12 @@ function readContact() {
     }
     contact = participant.endsWith('@lid') ? participant : '';
   }
+  if (!group && !number && title) {
+    const pane = document.querySelector('[data-testid="contact-info-drawer"]');
+    if (pane && [...pane.querySelectorAll('span')].some(n=>n.textContent.trim()===title)) {
+      number = [...pane.querySelectorAll('span[dir]')].map(n=>phone(n.textContent)).find(Boolean) || '';
+    }
+  }
   return {photo, name:name.slice(0,100), group, number, contact, selected:!!(group && window.__zqSender && rows.some(r=>r.dataset.id===window.__zqSender))};
 }
 
@@ -57,7 +75,8 @@ function details(info) {
   const zones = code ? tz.getCountry(code)?.timezones || [] : [];
   const zone = code === 'AR' ? 'America/Argentina/Buenos_Aires' : zones.length === 1 ? zones[0] : '';
   const region = code ? new Intl.DisplayNames(['zh-CN'],{type:'region'}).of(code) : '';
-  const id = number || (/^\d{5,25}@lid$/.test(info.contact) ? info.contact : '');
+  const stable = /^\d{5,25}(?::\d+)?@lid$/.test(info.contact);
+  const id = stable ? info.contact : number || (!info.group && info.name ? 'name:'+String(info.name).slice(0,100) : '');
   return {number, region, zone, zones, id, name:String(info.name || '').slice(0,100), group:!!info.group, selected:!!info.selected,
     photo:typeof info.photo === 'string' && /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]{1,30000}$/.test(info.photo) ? info.photo : ''};
 }

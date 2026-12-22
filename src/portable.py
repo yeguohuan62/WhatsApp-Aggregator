@@ -5,7 +5,9 @@ def offline(event, args):
         raise RuntimeError('Network disabled')
 
 sys.addaudithook(offline)
-root = pathlib.Path(__file__).parent
+import os
+os.chdir(pathlib.Path(__file__).resolve().parent)
+root = pathlib.Path('.')
 
 class Bpe:
     def __init__(self, directory, pair):

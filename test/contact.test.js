@@ -14,13 +14,13 @@ test('direct chat header uses phone JID even for named contacts',()=>{
   const vm = require('node:vm');
   const main = {querySelector:()=>({querySelector:s=>s.startsWith('span')?{textContent:'Delfina'}:null}),
     querySelectorAll:()=>[{dataset:{id:'false_5491112345678@c.us_A1'}}]};
-  const info = vm.runInNewContext('('+readContact.toString()+')()', {document:{querySelector:s=>s==='#main'?main:null}});
+  const info = vm.runInNewContext('('+readContact.toString()+')()', {document:{querySelectorAll:()=>[],querySelector:s=>s==='#main'?main:null}});
   assert.equal(info.number,'+5491112345678');
 });
 test('group never uses the group ID as phone and allows selecting a sender',()=>{
   const row = {dataset:{id:'false_120000000@g.us_ABC_5491112345678@c.us'},querySelector:()=>null};
   const main = {querySelector:()=>({querySelector:()=>null}),querySelectorAll:()=>[row]};
-  const ctx = {window:{},document:{querySelector:s=>s==='#main'?main:null,addEventListener:(_,fn)=>{ctx.select=fn;}}};
+  const ctx = {window:{},document:{querySelectorAll:()=>[],querySelector:s=>s==='#main'?main:null,addEventListener:(_,fn)=>{ctx.select=fn;}}};
   const run = ()=>require('node:vm').runInNewContext('('+readContact.toString()+')()',ctx);
   assert.equal(run().number,'');
   ctx.select({target:{closest:()=>row}});

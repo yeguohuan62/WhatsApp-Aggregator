@@ -13,7 +13,7 @@ function setStatus(_text) { /* Status is intentionally omitted from the compact 
 const photos = new Map();
 function avatarHtml(a) {
   const photo = photos.get(a.id);
-  return photo ? '<img alt="" src="' + esc(photo) + '">' : esc(a.name.slice(0,1));
+  return photo ? '<img alt="" src="' + esc(photo) + '">' : '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>';
 }
 function render() {
   $('totalCount').textContent = `${accounts.length}/20`;
@@ -49,8 +49,8 @@ function render() {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
       const rect = btn.getBoundingClientRect();
-      btn.classList.toggle('drag-over-top', event.clientY < rect.top + rect.height / 2);
-      btn.classList.toggle('drag-over-bottom', event.clientY >= rect.top + rect.height / 2);
+      btn.classList.toggle('drag-over-top', event.clientX < rect.left + rect.width / 2);
+      btn.classList.toggle('drag-over-bottom', event.clientX >= rect.left + rect.width / 2);
     });
     btn.addEventListener('dragleave', () => btn.classList.remove('drag-over-top', 'drag-over-bottom'));
     btn.addEventListener('drop', async event => {
@@ -65,7 +65,7 @@ function render() {
       const [moved] = accounts.splice(from, 1);
       const targetRect = btn.getBoundingClientRect();
       let insertAt = to;
-      if (event.clientY >= targetRect.top + targetRect.height / 2) insertAt = to + (from < to ? 0 : 1);
+      if (event.clientX >= targetRect.left + targetRect.width / 2) insertAt = to + (from < to ? 0 : 1);
       else insertAt = to - (from < to ? 1 : 0);
       accounts.splice(Math.max(0, Math.min(accounts.length, insertAt)), 0, moved);
       render();
@@ -165,6 +165,7 @@ async function selectAccount(id) {
   try {
     unreadAccounts.delete(id);
     activeId = id;
+    requestAnimationFrame(()=>$('accountNav').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'}));
     showContact(null);
     render();
     $('welcome').hidden = true;
@@ -276,12 +277,15 @@ async function pollTranslations() {
     if (await window.waApp.scanIncoming() && activeId === id) {
       $('translationStatus').textContent = '已显示中文';
       $('translationStatus').title = '';
+      $('engineError').hidden = true;
       delay = 100;
     }
   } catch (error) {
     if (!String(error.message).includes('应用已锁定')) {
       $('translationStatus').textContent = '翻译失败，将重试';
       $('translationStatus').title = error.message;
+      $('engineError').textContent = error.message.replace(/^.*?Error: /,'').slice(0,200);
+      $('engineError').hidden = false;
     }
     delay = 5000;
   } finally {
@@ -530,9 +534,12 @@ function showContact(info) {
   noteKey = i.id ? 'client:'+activeId+':'+i.id : '';
   $('chatKind').textContent = i.group ? (i.selected ? '群成员' : '群聊') : i.name ? '个人聊天' : '等待会话';
   $('clientName').textContent = i.name || i.number || '请选择聊天';
-  $('clientPhone').textContent = i.number || (i.name ? '未公开' : '—');
+  $('clientPhone').textContent = i.number || (i.name ? '暂未读取' : '—');
+  $('phoneForm').hidden = !noteKey || (!!i.number && !i.manual);
+  $('manualPhone').value = i.manual ? i.number : '';
   $('clientRegion').textContent = i.region || '—';
   $('clientHint').textContent = i.group && !i.selected ? '点击群内收到的消息查看发言人' : i.region ? '时间按号码地区或所选时区估算' : '仅显示 WhatsApp 提供的号码';
+  if (i.id?.startsWith('name:')) $('clientHint').textContent = '按会话名称保存，同名会话共享笔记';
   const note = $('clientNote');
   note.disabled = !noteKey;
   note.value = noteKey ? localStorage.getItem(noteKey) || '' : '';
@@ -567,8 +574,35 @@ async function refreshContact() {
       const row = [...$('accountNav').querySelectorAll('[data-id]')].find(el => el.dataset.id === id);
       if (row) row.querySelector('.nav-avatar').innerHTML = avatarHtml({id});
     }
+    if (info?.id && !info.number) {
+      const manual = localStorage.getItem('client:'+id+':'+info.id+':phone');
+      if (manual) {
+        const resolved = await window.waApp.resolveNumber(manual);
+        if (activeId !== id) return;
+        Object.assign(info,{number:manual,region:resolved.region,zones:resolved.zones,zone:resolved.zone,manual:true});
+      }
+    }
     showContact(info);
-  } catch { showContact(null); }
+  } catch { if (!activeId) showContact(null); }
   finally { setTimeout(refreshContact,1200); }
 }
 refreshContact();
+
+$('previous').onclick = () => $('accountNav').scrollBy({left:-320, behavior:'smooth'});
+$('next').onclick = () => $('accountNav').scrollBy({left:320, behavior:'smooth'});
+$('accountNav').onwheel = e => {
+  if (e.deltaY) { e.preventDefault(); $('accountNav').scrollLeft += e.deltaY; }
+};
+$('phoneForm').onsubmit = async e => {
+  e.preventDefault();
+  const key = noteKey;
+  const value = $('manualPhone').value.replace(/[\s()-]/g,'');
+  if (!key) return;
+  if (value && (!/^\+\d{7,15}$/.test(value) || !(await window.waApp.resolveNumber(value)).region)) {
+    $('clientHint').textContent = '请输入带 + 和国家区号的号码';
+    return;
+  }
+  if (key !== noteKey) return;
+  localStorage.setItem(key+':phone',value);
+  profileSignature = '';
+};
