@@ -1,9 +1,35 @@
-const { BrowserWindow, ipcMain, powerMonitor, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, powerMonitor, Menu } = require('electron');
 const path = require('node:path');
 
 module.exports = function install(file, openManager) {
   const pins = require('./pin')(file);
   let panel, locked = false;
+  const hidden = new Map();
+  function conceal(window) {
+    const guard = () => { if (locked && !window.isDestroyed()) window.hide(); };
+    hidden.set(window, { guard, minimized: window.isMinimized(), visible: window.isVisible() });
+    window.on('show', guard);
+    window.on('restore', guard);
+    guard();
+  }
+  function resume() {
+    const windows = [...hidden].filter(([window]) => !window.isDestroyed());
+    hidden.clear();
+    for (const [window, state] of windows) {
+      window.removeListener('show', state.guard);
+      window.removeListener('restore', state.guard);
+      if (state.minimized) {
+        window.showInactive();
+        window.minimize();
+      } else if (state.visible) window.showInactive();
+    }
+    if (!windows.length) openManager();
+    else {
+      const active = windows.find(([window]) => window.isVisible() && !window.isMinimized());
+      if (active) active[0].focus();
+      else windows[0][0].show();
+    }
+  }
   function show(locking, parent) {
     if (panel && (!locking || locked)) return panel.focus();
     const previous = panel;
@@ -18,11 +44,15 @@ module.exports = function install(file, openManager) {
     win.removeMenu();
     win.webContents.on('will-navigate', e => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.on('closed', () => { if (panel === win) panel = null; });
+    win.on('closed', () => {
+      if (panel !== win) return;
+      panel = null;
+      if (locked) app.quit();
+    });
     previous?.destroy();
     if (locked) {
       for (const other of BrowserWindow.getAllWindows()) {
-        if (other !== win && !other.isDestroyed()) other.destroy();
+        if (other !== win && !other.isDestroyed()) conceal(other);
       }
     }
     win.loadFile(path.join(__dirname, 'lock.html'), {
@@ -37,7 +67,7 @@ module.exports = function install(file, openManager) {
       if (locked) {
         pins.verify(old);
         locked = false;
-        openManager();
+        resume();
       } else pins.configure(old, pin, minutes);
       panel.destroy();
       return '';

@@ -3,7 +3,7 @@ const mode = query.get('mode');
 const $ = selector => document.querySelector(selector);
 $('h2').textContent = { setup: '设置应用锁', edit: '锁屏设置', unlock: '应用已锁定' }[mode];
 $('p').textContent = {
-  setup: '请牢记 PIN，重启后需要输入。锁屏会关闭聊天窗口并暂停消息提醒。',
+  setup: '请牢记 PIN，重启后需要输入。锁屏会隐藏聊天窗口，解锁后恢复原页面。',
   edit: '仅调整时间时，新 PIN 留空即可。关闭应用锁需验证当前 PIN。',
   unlock: '请输入 6 位数字 PIN 以继续。'
 }[mode];
