@@ -1,16 +1,17 @@
-function scanIncoming() {
-  const nodes = document.querySelectorAll('.message-in, [data-id^="false_"], [data-id^="false_"] [data-pre-plain-text]');
+function scanIncoming(batch = false) {
+  const pending = [];
+  const nodes = document.querySelectorAll('#main .message-in, #main .message-out, #main [data-id^="false_"], #main [data-id^="true_"]');
   const seen = new Set();
   for (const row of Array.from(nodes).reverse()) {
-    const node = row.closest('.message-in') || row.querySelector('.message-in') || row.closest('[data-id]') || row;
-    if (node.closest('.message-out, [data-id^="true_"]') || seen.has(node)) continue;
+    const node = row.closest('.message-in, .message-out') || row.querySelector('.message-in, .message-out') || row.closest('[data-id]') || row;
+    if (seen.has(node) || node.closest('[contenteditable=true], [data-testid*=quoted]')) continue;
     seen.add(node);
     const box = node.getBoundingClientRect();
-    if (!box.width || box.bottom <= 0 || box.top >= innerHeight) continue;
+    const visible = box.width > 0 && box.bottom > 0 && box.top < innerHeight;
     const source = node.querySelector('.selectable-text:not([data-testid*=quoted] *), [data-testid=msg-text]:not([data-testid*=quoted] *)');
     const body = source || node.querySelector('[data-pre-plain-text]:not(:has([data-testid*=quoted]))');
     const text = (body?.innerText || body?.textContent || '').trim();
-    if (!text || text.length > 5000 || !/[a-záéíóúüñ]/i.test(text)) continue;
+    if (!text || !/[a-záéíóúüñ]/i.test(text)) continue;
     const key = node.closest('[data-id]')?.getAttribute('data-id') || '';
     if (node.dataset.zqSource !== text || node.dataset.zqKey !== key) {
       node.querySelector(':scope > .zq-translation-result')?.remove();
@@ -20,9 +21,12 @@ function scanIncoming() {
       delete node.dataset.zqWait;
     }
     if (node.querySelector(':scope > .zq-translation-result') || Number(node.dataset.zqWait) > Date.now()) continue;
-    node.dataset.zqWait = String(Date.now() + 15000);
-    return { messageId: node.dataset.zqToken, text };
+    pending.push({node,text,visible});
   }
-  return null;
+  const items = pending.sort((a,b)=>Number(b.visible)-Number(a.visible)).slice(0,batch ? 2 : 1).map(({node,text})=>{
+    node.dataset.zqWait = String(Date.now()+15000);
+    return {messageId:node.dataset.zqToken,text};
+  });
+  return batch ? items : items[0] || null;
 }
 module.exports = scanIncoming;

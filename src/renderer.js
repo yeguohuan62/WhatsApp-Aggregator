@@ -166,7 +166,7 @@ async function selectAccount(id) {
     unreadAccounts.delete(id);
     activeId = id;
     $('engineError').hidden = true;
-    $('translationStatus').textContent = '等待收到的文字';
+    $('translationStatus').textContent = '等待聊天文字';
     requestAnimationFrame(()=>$('accountNav').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'}));
     showContact(null);
     render();
@@ -248,7 +248,7 @@ window.waApp.bundled().then(ready => {
   if (!ready) return;
   $('installTranslationEngine').style.display = 'none';
   $('translationStatus').textContent = '本地备用就绪';
-  document.querySelector('.translation-local-note').textContent = '收到的正文发往 Google';
+  document.querySelector('.translation-local-note').textContent = '收发正文发往 Google';
 });
 $('installTranslationEngine').addEventListener('click', async () => {
   const button = $('installTranslationEngine');
@@ -271,7 +271,7 @@ $('installTranslationEngine').addEventListener('click', async () => {
 });
 
 async function pollTranslations() {
-  let delay = 1500;
+  let delay = 850;
   try {
     if (!activeId) return;
     const id = activeId;

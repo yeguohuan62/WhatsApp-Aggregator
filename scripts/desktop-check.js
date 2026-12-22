@@ -53,6 +53,15 @@ const run = async () => {
   assert(await js(local.buildTranslationInsertScript(item.messageId,result,item.text)));
   const output = await js('document.querySelector(".zq-translation-text").innerText');
   console.log('Packaged translation',output);
+  await js(`document.querySelector('#main').insertAdjacentHTML('beforeend',
+    '<div class="message-out"><span class="selectable-text">Gracias</span></div>' +
+    '<div style="margin-top:3000px" data-id="true_history"><span class="selectable-text">Hasta luego</span></div>');void 0`);
+  const both = await js('('+scan.toString()+')(true)');
+  assert.deepEqual(both.map(m=>m.text),['Gracias','Hasta luego']);
+  for (const msg of both) assert(await js(local.buildTranslationInsertScript(msg.messageId,'测试',msg.text)));
+  assert.equal(await js('document.querySelectorAll(".zq-translation-text").length'),3);
+  assert.equal(await js('('+scan.toString()+')()'),null);
+  console.log('Incoming, outgoing and offscreen insertion passed');
   assert(/[\u4e00-\u9fff]/.test(output));
 };
 setTimeout(()=>app.exit(1),100000);

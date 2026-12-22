@@ -700,6 +700,7 @@ ipcMain.handle('translation:setup', async (event) => {
 
 const translateIncoming = require('./translation-router').createRouter(text =>
   translateSpanishToChinese({text, userDataPath:app.getPath('userData')}));
+const {translateHistory} = require('./history');
 let translating = false;
 ipcMain.handle('translation:scan', async event => {
   assertTrustedManager(event);
@@ -707,19 +708,20 @@ ipcMain.handle('translation:scan', async event => {
   if (!contents || translating || !readyChat(contents)) return false;
   translating = true;
   try {
-    const item = await runInChat(contents,'(' + scanIncoming.toString() + ')()');
-    if (!item || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 5000 ||
-        typeof item.messageId !== 'string' || item.messageId.length > 256) return false;
-    let translated;
-    try {
-      if (appLock.locked || contents !== getLiveWebContents(activeView) || !readyChat(contents)) return false;
-      translated = await translateIncoming(item.text);
-    } catch (error) {
-      throw new Error('离线引擎 · ' + error.message.slice(0,200));
-    }
-    if (contents !== getLiveWebContents(activeView) || appLock.locked || !readyChat(contents)) return false;
-    const inserted = await runInChat(contents, buildTranslationInsertScript(item.messageId, translated.text, item.text, translated.provider));
-    return inserted ? translated.provider : false;
+    const items = await runInChat(contents,'(' + scanIncoming.toString() + ')(true)');
+    if (!Array.isArray(items) || !items.length) return false;
+    const active = () => !appLock.locked && contents === getLiveWebContents(activeView) && readyChat(contents);
+    const results = await Promise.allSettled(items.map(async item => {
+      if (!item || typeof item.text !== 'string' || !item.text.trim() ||
+          typeof item.messageId !== 'string' || item.messageId.length > 256) return false;
+      const translated = await translateHistory(contents,item.text,translateIncoming,active);
+      if (!translated || !active()) return false;
+      const inserted = await runInChat(contents, buildTranslationInsertScript(item.messageId, translated.text, item.text, translated.provider));
+      return inserted ? translated.provider : false;
+    }));
+    const failed = results.find(r=>r.status==='rejected');
+    if (failed) throw failed.reason;
+    return results.find(r=>r.value)?.value || false;
   } finally {
     translating = false;
   }
