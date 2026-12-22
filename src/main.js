@@ -10,6 +10,9 @@ const scanIncoming = require('./visible-incoming');
 const { translateSpanishToChinese, buildTranslationInsertScript } = require('./local-translation');
 
 const MAX_ACCOUNTS = 20;
+const SIDEBAR_WIDTH = 224;
+const IDLE_VIEW_TTL_MS = 10 * 60 * 1000;
+const HIBERNATE_CHECK_INTERVAL_MS = 60 * 1000;
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
 const WA_URL = 'https://web.whatsapp.com/';
 const WA_ORIGIN = 'https://web.whatsapp.com';
@@ -20,6 +23,8 @@ let activeView = null;
 let activeAccountId = null;
 let activeViewDetachedForDialog = false;
 const accountViews = new Map();
+const accountLastUsed = new Map();
+let hibernateIdleViewsTimer = null;
 // Dedicated account windows share the same persistent partition as the embedded account view.
 const accountWindows = new Map();
 const lastUnreadCounts = new Map();
@@ -336,6 +341,7 @@ async function clearSessionData(id) {
       await require('./close-page')(contents);
     }
     accountViews.delete(id);
+    accountLastUsed.delete(id);
   }
 
   if (activeAccountId === id) {
@@ -363,7 +369,7 @@ function sendAccounts() {
     managerWindow.webContents.send('accounts:updated', readAccounts());
   }
 }
-let managerLayoutWidths = { left: 286, right: 260 };
+let managerLayoutWidths = { left: SIDEBAR_WIDTH, right: 260 };
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
   const inset = 8;
@@ -384,6 +390,7 @@ function detachActiveView() {
 }
 function disposeAccountView(id) {
   const view = accountViews.get(id);
+  accountLastUsed.delete(id);
   if (!view) return;
   try {
     if (!isDestroyedSafely(managerWindow)) {
@@ -407,6 +414,20 @@ function touchAccountView(id, view) {
   // Map insertion order is used as an LRU list: oldest entry first.
   accountViews.delete(id);
   accountViews.set(id, view);
+  accountLastUsed.set(id, Date.now());
+}
+function hibernateIdleViews() {
+  const now = Date.now();
+  for (const id of accountViews.keys()) {
+    if (id === activeAccountId) continue;
+    const lastUsed = accountLastUsed.get(id) || now;
+    if (now - lastUsed >= IDLE_VIEW_TTL_MS) disposeAccountView(id);
+  }
+}
+function startHibernateIdleViews() {
+  if (hibernateIdleViewsTimer) clearInterval(hibernateIdleViewsTimer);
+  hibernateIdleViewsTimer = setInterval(hibernateIdleViews, HIBERNATE_CHECK_INTERVAL_MS);
+  hibernateIdleViewsTimer.unref?.();
 }
 function createAccountView(account) {
   const partition = accountPartition(account.id);
@@ -427,9 +448,11 @@ function createAccountView(account) {
   });
 
   view.__waFailed = false;
+  view.__waLoaded = false;
   installNavigationGuards(view.webContents, account.id);
   installRefreshShortcut(view.webContents);
   view.webContents.on('did-start-loading', () => {
+    view.__waLoaded = false;
     if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:loading', { id: account.id });
     }
@@ -457,9 +480,13 @@ function createAccountView(account) {
   accountViews.set(account.id, view);
   applyAccountProxy(ses, account).then(() => {
     const contents = getLiveWebContents(view);
-    if (contents) return contents.loadURL(WA_URL);
-  }).then(() => {
-    view.__waFailed = false;
+    if (!contents) return false;
+    return contents.loadURL(WA_URL).then(() => {
+      view.__waFailed = false;
+      view.__waLoaded = true;
+      if (!isDestroyedSafely(managerWindow)) managerWindow.webContents.send('account:loaded', { id: account.id });
+      return true;
+    });
   }).catch((error) => {
     view.__waFailed = true;
     if (!isDestroyedSafely(managerWindow)) {
@@ -499,6 +526,7 @@ function showAccountView(account) {
   touchAccountView(account.id, view);
   managerWindow.contentView.addChildView(view);
   view.setBounds(contentBounds());
+  if (view.__waLoaded && !isDestroyedSafely(managerWindow)) managerWindow.webContents.send('account:loaded', { id: account.id });
   managerWindow.focus();
 }
 
@@ -566,7 +594,7 @@ function createManager() {
     height: 850,
     minWidth: 980,
     minHeight: 650,
-    title: '卓子强WhatsApp聚合多开',
+    title: '卓子强WhatsApp聚合多开 V6',
     backgroundColor: '#111b21',
     autoHideMenuBar: true,
     webPreferences: {
@@ -583,13 +611,15 @@ function createManager() {
   installRefreshShortcut(managerWindow.webContents, () => activeView?.webContents);
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
   managerWindow.on('resize', updateActiveViewBounds);
+  startHibernateIdleViews();
   managerWindow.on('closed', () => {
-    for (const [id, view] of accountViews) {
-      try { view.webContents.close(); } catch {}
-    }
+    if (hibernateIdleViewsTimer) { clearInterval(hibernateIdleViewsTimer); hibernateIdleViewsTimer = null; }
+    for (const id of [...accountViews.keys()]) disposeAccountView(id);
     accountViews.clear();
+    accountLastUsed.clear();
     activeView = null;
     activeAccountId = null;
+    activeViewDetachedForDialog = false;
     managerWindow = null;
   });
 }
@@ -737,10 +767,11 @@ ipcMain.handle('translation:scan', async event => {
 });
 ipcMain.handle('accounts:reorder', (event, orderedIds) => {
   assertTrustedManager(event);
-  if (!Array.isArray(orderedIds) || orderedIds.length > MAX_ACCOUNTS) throw new Error('账号排序数据无效');
+  if (!Array.isArray(orderedIds) || orderedIds.length > MAX_ACCOUNTS ||
+      !orderedIds.every(id => typeof id === 'string' && isValidAccountId(id))) throw new Error('账号排序数据无效');
   const items = readAccounts();
   const currentIds = new Set(items.map(item => item.id));
-  const requestedIds = orderedIds.map(id => String(id));
+  const requestedIds = orderedIds;
   if (requestedIds.length !== items.length || new Set(requestedIds).size !== items.length || requestedIds.some(id => !currentIds.has(id))) {
     throw new Error('账号列表已变化，请刷新后重试');
   }
