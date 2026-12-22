@@ -60,6 +60,9 @@ function render() {
       event.preventDefault();
       const targetId = btn.dataset.id;
       const sourceId = draggedAccountId || event.dataTransfer.getData('text/plain');
+      dragInProgress = false;
+      dragEndedAt = Date.now();
+      draggedAccountId = null;
       btn.classList.remove('drag-over-top', 'drag-over-bottom');
       if (!sourceId || sourceId === targetId) return;
       const from = accounts.findIndex(item => item.id === sourceId);
