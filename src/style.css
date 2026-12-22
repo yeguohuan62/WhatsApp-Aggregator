@@ -1329,3 +1329,35 @@ html[data-theme="light"] .translation-heading small,html[data-theme="light"] .tr
 .translation-install:disabled{opacity:.6;cursor:wait}
 .zq-translation-result{font-family:inherit}
 .translation-card .translation-card-head{display:flex;flex-wrap:wrap}.translation-card .translation-heading{flex:1 1 84px}.translation-card .translation-status{max-width:100%;white-space:normal}
+:root{--desk:#101822;--panel:#192431;--rule:#2b3949;--ink:#edf3f9;--muted:#a2b4c7;--accent:#62dfbd;--field:#111b27}
+html[data-theme="light"]{--desk:#f2f5f9;--panel:white;--rule:#dce4ed;--ink:#152b40;--muted:#53677a;--accent:#06785f;--field:#f7f9fc}
+.shell .sidebar,.shell .utility-sidebar{background:var(--desk)!important;color:var(--ink);padding:16px 12px;box-shadow:none;overflow-y:auto}
+.shell .brand-contact,.shell .nav-meta,.shell .nav-state,.shell .add-account kbd{display:none}
+.shell .brand-copy b{font-size:16px;letter-spacing:.4px;color:var(--ink)}
+.shell .nav-item{display:flex;gap:10px;align-items:center;padding:10px 8px;border-radius:12px;background:transparent;color:var(--ink)}
+.shell .nav-item:is(:hover,.active){background:var(--panel);border-color:var(--rule)}
+.shell .nav-item.active{box-shadow:inset 3px 0 var(--accent)}
+.shell .nav-avatar{width:38px;height:38px;flex:0 0 38px;overflow:hidden;border-radius:50%;background:var(--rule);color:var(--accent)}
+.nav-avatar img{width:100%;height:100%;object-fit:cover}
+.shell .nav-label{flex:1;min-width:0}.shell .nav-label b{font-size:14px;color:var(--ink)}
+.shell .nav-label small{color:var(--muted)}
+.shell .add-account{background:#65e4c0;color:#0c312b;font-weight:700;border:none;justify-content:center}
+.utility-sidebar .utility-top,.utility-sidebar .utility-bottom{flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.shell .utility-sidebar .side-link,.client,.shell .translation-card{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:15px;color:var(--ink);box-shadow:none}
+.client{font-size:13px;line-height:1.5}
+.client-head,.detail,.client label,.auto-line{display:flex;align-items:center;justify-content:space-between;gap:8px;white-space:nowrap}
+.client-head{font-size:16px;font-weight:700}
+.client small,.auto-line small,.detail span{color:var(--muted);font-size:12px;font-weight:400}
+.client-head small{color:var(--accent);background:var(--field);padding:4px 9px;border-radius:18px}
+#clientName{display:block;margin:18px 0 10px;font-size:18px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.detail{padding:9px 0;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
+.detail b{font-weight:500;overflow:hidden;text-overflow:ellipsis;user-select:text}
+#clientTime,#translationStatus{color:var(--accent)}
+.client label{margin:20px 0 8px;font-weight:600}
+.client textarea,.client select{width:100%;box-sizing:border-box;background:var(--field);color:var(--ink);border:1px solid var(--rule);border-radius:10px;padding:10px;font:13px/1.6 system-ui}
+.client textarea{resize:vertical;min-height:115px;display:block}
+.client textarea:focus{outline:1px solid var(--accent)}
+.client textarea:disabled{opacity:.55}
+.client select[hidden]{display:none}
+.auto-line{font-size:13px}.auto-line+.auto-line{margin-top:9px;font-size:12px}
+.shell .translation-local-note{margin:0;font-size:11px}

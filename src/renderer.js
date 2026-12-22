@@ -10,11 +10,16 @@ function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function setStatus(_text) { /* Status is intentionally omitted from the compact workspace UI. */ }
+const photos = new Map();
+function avatarHtml(a) {
+  const photo = photos.get(a.id);
+  return photo ? '<img alt="" src="' + esc(photo) + '">' : esc(a.name.slice(0,1));
+}
 function render() {
   $('totalCount').textContent = `${accounts.length}/20`;
   $('accountNav').innerHTML = accounts.map((a, i) => `
     <button class="nav-item ${activeId === a.id ? 'active' : ''}" data-id="${esc(a.id)}" draggable="true" title="拖动以调整顺序">\n      <span class="drag-handle" aria-hidden="true">⠿</span>
-      <span class="nav-avatar">W</span>
+      <span class="nav-avatar">${avatarHtml(a)}</span>
       <span class="nav-label"><b>${esc(a.name)}</b><small>${esc(a.note || '独立 WhatsApp 会话')}</small></span>
       ${unreadAccounts.has(a.id) ? '<span class="nav-unread-dot" title="有未读消息" aria-label="有未读消息"></span>' : ''}
       <span class="nav-meta">${String(i + 1).padStart(2, '0')}</span>
@@ -160,6 +165,7 @@ async function selectAccount(id) {
   try {
     unreadAccounts.delete(id);
     activeId = id;
+    showContact(null);
     render();
     $('welcome').hidden = true;
     $('errorBox').hidden = true;
@@ -240,7 +246,7 @@ window.waApp.bundled().then(ready => {
   if (!ready) return;
   $('installTranslationEngine').style.display = 'none';
   $('translationStatus').textContent = '离线翻译就绪';
-  document.querySelector('.translation-local-note').textContent = '已内置西语 → 英语 → 中文模型';
+  document.querySelector('.translation-local-note').textContent = '仅翻译收到的文字';
 });
 $('installTranslationEngine').addEventListener('click', async () => {
   const button = $('installTranslationEngine');
@@ -265,7 +271,7 @@ $('installTranslationEngine').addEventListener('click', async () => {
 async function pollTranslations() {
   let delay = 1500;
   try {
-    if (!activeId || !window.translationEnabledForUi?.()) return;
+    if (!activeId) return;
     const id = activeId;
     if (await window.waApp.scanIncoming() && activeId === id) {
       $('translationStatus').textContent = '已显示中文';
@@ -415,8 +421,8 @@ loadTheme();
   const COLLAPSE_KEY = 'wa-utility-rail-collapsed';
 
   const root = document.documentElement;
-  const minLeft = 210, maxLeft = 420, minRight = 200, maxRight = 420;
-  let leftWidth = 286, rightWidth = 260;
+  const minLeft = 210, maxLeft = 420, minRight = 318, maxRight = 420;
+  let leftWidth = 242, rightWidth = 344;
   let utilityCollapsed = false;
   try {
     const saved = JSON.parse(localStorage.getItem('wa-layout-widths') || '{}');
@@ -509,28 +515,60 @@ loadTheme();
 })();
 
 
-// Argentina Spanish → Chinese translation preference.
-// This preference is persisted locally and controls translation of newly received messages.
-(() => {
-  const KEY = 'wa-argentina-translation-enabled';
-  const toggle = $('translationToggle');
-  const hint = $('translationToggleHint');
-  if (!toggle) return;
-  let enabled = true;
+let noteKey = '', currentZone = '', profileSignature = '';
+function tickClock() {
+  $('clientTime').textContent = currentZone ? new Intl.DateTimeFormat('zh-CN', {
+    timeZone: currentZone, month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+  }).format(new Date()) : '—';
+}
+setInterval(tickClock, 10000);
+function showContact(info) {
+  const signature = JSON.stringify([activeId,info?.id,info?.name,info?.group,info?.selected]);
+  if (signature === profileSignature) return;
+  profileSignature = signature;
+  const i = info || {};
+  noteKey = i.id ? 'client:'+activeId+':'+i.id : '';
+  $('chatKind').textContent = i.group ? (i.selected ? '群成员' : '群聊') : i.name ? '个人聊天' : '等待会话';
+  $('clientName').textContent = i.name || i.number || '请选择聊天';
+  $('clientPhone').textContent = i.number || (i.name ? '未公开' : '—');
+  $('clientRegion').textContent = i.region || '—';
+  $('clientHint').textContent = i.group && !i.selected ? '点击群内收到的消息查看发言人' : i.region ? '时间按号码地区或所选时区估算' : '仅显示 WhatsApp 提供的号码';
+  const note = $('clientNote');
+  note.disabled = !noteKey;
+  note.value = noteKey ? localStorage.getItem(noteKey) || '' : '';
+  $('noteStatus').textContent = noteKey ? '本机自动保存' : '等待识别联系人';
+  const zones = i.zones || [];
+  const picker = $('clientZone');
+  picker.hidden = !noteKey || zones.length < 2 || !!i.zone;
+  picker.replaceChildren(new Option('请选择当地时区',''), ...zones.map(z=>new Option(z.replaceAll('_',' '), z)));
+  currentZone = i.zone || (noteKey && localStorage.getItem(noteKey+':zone')) || '';
+  picker.value = currentZone;
+  tickClock();
+}
+$('clientZone').onchange = e => {
+  currentZone = e.target.value;
+  tickClock();
+  if (noteKey) localStorage.setItem(noteKey+':zone',currentZone);
+};
+$('clientNote').oninput = e => {
+  if (!noteKey) return;
   try {
-    const saved = localStorage.getItem(KEY);
-    if (saved !== null) enabled = saved === 'true';
-  } catch {}
-  window.translationEnabledForUi = () => enabled;
-  const renderTranslationPreference = () => {
-    toggle.setAttribute('aria-checked', String(enabled));
-    toggle.title = enabled ? '已开启自动翻译偏好' : '已关闭自动翻译偏好';
-    if (hint) hint.textContent = enabled ? '已开启：当前可见的收到消息将自动显示中文翻译' : '已关闭自动翻译偏好';
-  };
-  toggle.addEventListener('click', () => {
-    enabled = !enabled;
-    try { localStorage.setItem(KEY, String(enabled)); } catch {}
-    renderTranslationPreference();
-  });
-  renderTranslationPreference();
-})();
+    localStorage.setItem(noteKey,e.target.value);
+    $('noteStatus').textContent = '已保存到本机';
+  } catch { $('noteStatus').textContent = '保存失败'; }
+};
+async function refreshContact() {
+  try {
+    const id = activeId;
+    const info = id && await window.waApp.contact();
+    if (id !== activeId || (info && info.account !== id)) return;
+    if (info?.photo && photos.get(id) !== info.photo) {
+      photos.set(id,info.photo);
+      const row = [...$('accountNav').querySelectorAll('[data-id]')].find(el => el.dataset.id === id);
+      if (row) row.querySelector('.nav-avatar').innerHTML = avatarHtml({id});
+    }
+    showContact(info);
+  } catch { showContact(null); }
+  finally { setTimeout(refreshContact,1200); }
+}
+refreshContact();

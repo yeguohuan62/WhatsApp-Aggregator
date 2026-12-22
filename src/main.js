@@ -649,6 +649,16 @@ ipcMain.handle('accounts:list', (event) => {
   return readAccounts();
 });
 
+ipcMain.handle('contact:read', async event => {
+  assertTrustedManager(event);
+  const contents = getLiveWebContents(activeView);
+  const account = activeAccountId;
+  if (!contents || new URL(contents.getURL()).origin !== WA_ORIGIN) return null;
+  const {readContact, details} = require('./contact');
+  const info = await contents.executeJavaScript('(' + readContact.toString() + ')()');
+  if (!info || contents !== getLiveWebContents(activeView) || appLock.locked) return null;
+  return {account, ...details(info)};
+});
 ipcMain.handle('translation:bundled', event => {
   assertTrustedManager(event);
   return require('./local-translation').hasBundle();
