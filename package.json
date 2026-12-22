@@ -10,9 +10,13 @@
     "dist": "python scripts/bundle.py && electron-builder --win nsis --publish never && electron scripts/desktop-check.js",
     "audit": "npm audit --omit=peer --audit-level=moderate",
     "check": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js && node --check src/security.js && node --check src/notification-policy.js && node --check src/quick-replies.js && node --check src/proxy-config.js && node --check src/whatsapp-message-observer.js && node --check src/local-translation.js",
-    "test": "node --test"
+    "test": "node --test",
+    "publish": "python scripts/bundle.py && electron scripts/desktop-check.js && electron-builder --win nsis --publish always"
   },
-  "dependencies": {"libphonenumber-js":"^1.11.0","countries-and-timezones":"^3.6.0"},
+  "dependencies": {
+    "libphonenumber-js": "^1.11.0",
+    "countries-and-timezones": "^3.6.0"
+  },
   "devDependencies": {
     "electron": "45.5.0",
     "electron-builder": "26.18.1"
@@ -21,11 +25,18 @@
     "appId": "local.whatsapp.aggregator",
     "productName": "卓子强WhatsApp聚合多开",
     "directories": {
-      "output": "dist"
+      "output": "dist",
+      "buildResources": "build"
     },
-    "extraResources": [{"from":"offline","to":"offline"}],
+    "extraResources": [
+      {
+        "from": "offline",
+        "to": "offline"
+      }
+    ],
     "files": [
       "src/**/*",
+      "build/**/*",
       "package.json"
     ],
     "win": {
