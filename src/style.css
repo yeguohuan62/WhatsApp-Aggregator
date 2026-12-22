@@ -69,6 +69,7 @@ input:focus{border-color:#46bd83;box-shadow:0 0 0 3px #35c98220}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 [hidden]{display:none!important}
 
+@media(max-width:760px){.sidebar{width:196px;flex-basis:196px;padding:14px 10px 10px}.welcome h2{font-size:18px}}
 /* Compact workspace: no top header; WhatsApp view fills the area beside the sidebar. */
 .welcome,.web-placeholder{top:0!important}
 .workspace{background:#101216}
