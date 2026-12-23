@@ -7,6 +7,10 @@ test('translation insertion uses textContent and targets incoming message nodes'
   assert.ok(script.includes('div.message-in'));
   assert.match(script, /textContent/);
   assert.match(script, /zq-translation-result/);
+  assert.match(script, /zq-translation-label/);
+  assert.match(script, /zq-translation-text/);
+  assert.match(script, /zqDirection/);
+  assert.match(script, /message\.appendChild\(panel\)/);
   assert.doesNotMatch(script, /innerHTML/);
 });
 
@@ -59,4 +63,18 @@ test('main process copies the standalone model installer next to the PowerShell 
   const main = fs.readFileSync(require.resolve('../src/main.js'), 'utf8');
   assert.match(main, /install-translation-models\.py/);
   assert.match(main, /fs\.copyFileSync\(modelSetupSource, modelSetupTarget\)/);
+});
+
+test('translation fallback CSS is injected into account views after main-frame navigation', () => {
+  const fs = require('node:fs');
+  const main = fs.readFileSync(require.resolve('../src/main.js'), 'utf8');
+  assert.match(main, /TRANSLATION_FALLBACK_CSS/);
+  assert.match(main, /contents\.insertCSS\(TRANSLATION_FALLBACK_CSS, \{ cssOrigin: 'user' \}\)/);
+  assert.match(main, /did-start-navigation/);
+  assert.match(main, /did-finish-load/);
+  assert.match(main, /__zqTranslationCssInjected/);
+  assert.match(main, /__zqTranslationCssPending/);
+  assert.match(main, /contextIsolation: true/);
+  assert.match(main, /nodeIntegration: false/);
+  assert.match(main, /sandbox: true/);
 });
