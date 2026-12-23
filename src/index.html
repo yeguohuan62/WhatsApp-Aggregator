@@ -48,7 +48,8 @@
           <div class="client-head">联系人 <small id="chatKind">等待会话</small></div>
           <strong id="clientName">请选择聊天</strong>
           <div class="detail"><span>电话</span><b id="clientPhone">暂未读取</b></div>
-          <form id="manualPhoneForm" class="manual-phone-form"><input id="manualPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+54 9 11 1234 5678" aria-label="手动输入客户电话号码"><button type="submit">解析</button></form>
+          <button id="manualPhoneToggle" class="manual-phone-toggle" type="button" aria-controls="manualPhoneForm" aria-expanded="true">收起手动输入</button>
+          <form id="manualPhoneForm" class="manual-phone-form"><input id="manualPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+54 9 11 1234 5678" aria-label="手动输入客户电话号码"><button type="submit">解析并保存</button></form>
           <small id="phoneStatus" class="phone-status">暂未读取</small>
           <div class="detail"><span>号码地区</span><b id="clientRegion">—</b></div>
           <div class="detail"><span>当地时间</span><b id="clientTime">—</b></div>
