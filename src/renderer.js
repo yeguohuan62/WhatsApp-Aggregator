@@ -584,7 +584,7 @@ loadTheme();
 })();
 
 
-let noteKey = '', currentZone = '', profileSignature = '';
+let noteKey = '', currentZone = '', profileSignature = '', manuallyParsedPhone = null;
 function tickClock() {
   $('clientTime').textContent = currentZone ? new Intl.DateTimeFormat('zh-CN', {
     timeZone: currentZone, month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
@@ -599,22 +599,37 @@ function showContact(info) {
   noteKey = i.id ? 'client:'+activeId+':'+i.id : '';
   $('chatKind').textContent = i.group ? (i.selected ? '群成员' : '群聊') : i.name ? '个人聊天' : '等待会话';
   $('clientName').textContent = i.name || i.number || '请选择聊天';
-  $('clientPhone').textContent = i.number || (i.name ? '暂未读取' : '—');
-  $('clientRegion').textContent = i.region || '—';
-  $('clientHint').textContent = i.group && !i.selected ? '点击群内收到的消息查看发言人' : i.region ? '时间按号码地区或所选时区估算' : '仅显示 WhatsApp 提供的号码';
+  const phoneInfo = manuallyParsedPhone || (i.number ? i : null);
+  $('clientPhone').textContent = phoneInfo?.number || '暂未读取';
+  $('phoneStatus').textContent = phoneInfo ? '号码已解析' : '暂未读取';
+  $('clientRegion').textContent = phoneInfo?.region || '暂未读取';
+  $('clientHint').textContent = phoneInfo?.region ? '时间按号码地区或所选时区估算' : '号码未提供，请手动输入';
   if (i.id?.startsWith('name:')) $('clientHint').textContent = '按会话名称保存，同名会话共享笔记';
   const note = $('clientNote');
   note.disabled = !noteKey;
   note.value = noteKey ? localStorage.getItem(noteKey) || '' : '';
   $('noteStatus').textContent = noteKey ? '本机自动保存' : '等待识别联系人';
-  const zones = i.zones || [];
+  const zones = phoneInfo?.zones || [];
   const picker = $('clientZone');
   picker.hidden = !noteKey || zones.length < 2 || !!i.zone;
   picker.replaceChildren(new Option('请选择当地时区',''), ...zones.map(z=>new Option(z.replaceAll('_',' '), z)));
-  currentZone = i.zone || (noteKey && localStorage.getItem(noteKey+':zone')) || '';
+  currentZone = phoneInfo?.zone || (noteKey && localStorage.getItem(noteKey+':zone')) || '';
   picker.value = currentZone;
   tickClock();
 }
+$('manualPhoneForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const raw = $('manualPhone').value.trim();
+  if (!raw) { manuallyParsedPhone = null; profileSignature = ''; refreshContact(); return; }
+  try {
+    manuallyParsedPhone = await window.waApp.parsePhone(raw);
+    if (!manuallyParsedPhone) throw new Error('号码无效，请输入含国家区号的号码');
+    profileSignature = '';
+    showContact({name:$('clientName').textContent,id:noteKey});
+  } catch (error) {
+    $('phoneStatus').textContent = error.message || '号码解析失败';
+  }
+});
 $('clientZone').onchange = e => {
   currentZone = e.target.value;
   tickClock();

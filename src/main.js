@@ -808,6 +808,10 @@ ipcMain.handle('contact:read', async event => {
   if (refresh) photoRefresh.set(contents,Date.now()+(info.photo ? 60000 : 7000));
   return {account, ...details(info)};
 });
+ipcMain.handle('contact:parse-phone', (event, value) => {
+  assertTrustedManager(event);
+  return require('./contact').parseManualPhone(value);
+});
 ipcMain.handle('translation:bundled', event => {
   assertTrustedManager(event);
   return require('./local-translation').hasBundle();

@@ -1424,3 +1424,8 @@ body .shell{width:100%;height:auto;flex:1;min-height:0;margin:0;border-radius:0!
 .app-lock .lock-indicator{display:none;position:absolute;right:5px;top:5px;width:6px;height:6px;border-radius:50%;background:var(--green)}
 .app-lock.is-enabled .lock-indicator{display:block}
 .compact .account-dock .app-lock{order:5;width:42px;height:36px;flex:none}
+.manual-phone-form{display:flex;gap:6px;margin:10px 0 3px}
+.manual-phone-form input{min-width:0;margin:0;padding:8px 9px;flex:1}
+.manual-phone-form button{padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);cursor:pointer}
+.manual-phone-form button:hover{border-color:var(--green);color:var(--green)}
+.phone-status{display:block;color:var(--muted);font-size:10px;margin:3px 0 8px}
