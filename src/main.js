@@ -11,8 +11,6 @@ const { translateSpanishToChinese, buildTranslationInsertScript } = require('./l
 
 const MAX_ACCOUNTS = 20;
 const SIDEBAR_WIDTH = 224;
-const IDLE_VIEW_TTL_MS = 10 * 60 * 1000;
-const HIBERNATE_CHECK_INTERVAL_MS = 60 * 1000;
 
 // User-origin fallback styles for translation panels attached to WhatsApp message nodes.
 const TRANSLATION_FALLBACK_CSS = `
@@ -70,8 +68,6 @@ let activeView = null;
 let activeAccountId = null;
 let activeViewDetachedForDialog = false;
 const accountViews = new Map();
-const accountLastUsed = new Map();
-let hibernateIdleViewsTimer = null;
 // Dedicated account windows share the same persistent partition as the embedded account view.
 const accountWindows = new Map();
 const lastUnreadCounts = new Map();
@@ -388,7 +384,6 @@ async function clearSessionData(id) {
       await require('./close-page')(contents);
     }
     accountViews.delete(id);
-    accountLastUsed.delete(id);
   }
 
   if (activeAccountId === id) {
@@ -437,7 +432,6 @@ function detachActiveView() {
 }
 function disposeAccountView(id) {
   const view = accountViews.get(id);
-  accountLastUsed.delete(id);
   if (!view) return;
   try {
     if (!isDestroyedSafely(managerWindow)) {
@@ -457,25 +451,6 @@ function updateActiveViewBounds() {
     activeView.setBounds(contentBounds());
   }
 }
-function touchAccountView(id, view) {
-  // Map insertion order is used as an LRU list: oldest entry first.
-  accountViews.delete(id);
-  accountViews.set(id, view);
-  accountLastUsed.set(id, Date.now());
-}
-function hibernateIdleViews() {
-  const now = Date.now();
-  for (const id of accountViews.keys()) {
-    if (id === activeAccountId) continue;
-    const lastUsed = accountLastUsed.get(id) || now;
-    if (now - lastUsed >= IDLE_VIEW_TTL_MS) disposeAccountView(id);
-  }
-}
-function startHibernateIdleViews() {
-  if (hibernateIdleViewsTimer) clearInterval(hibernateIdleViewsTimer);
-  hibernateIdleViewsTimer = setInterval(hibernateIdleViews, HIBERNATE_CHECK_INTERVAL_MS);
-  hibernateIdleViewsTimer.unref?.();
-}
 function createAccountView(account) {
   const partition = accountPartition(account.id);
   const ses = session.fromPartition(partition);
@@ -490,7 +465,7 @@ function createAccountView(account) {
       webSecurity: true,
       allowRunningInsecureContent: false,
       webviewTag: false,
-      backgroundThrottling: true,
+      backgroundThrottling: false,
     }
   });
 
@@ -604,7 +579,6 @@ function showAccountView(account) {
   activeView = view;
   activeAccountId = account.id;
   activeViewDetachedForDialog = false;
-  touchAccountView(account.id, view);
   managerWindow.contentView.addChildView(view);
   view.setBounds(contentBounds());
   if (view.__waLoaded && !isDestroyedSafely(managerWindow)) managerWindow.webContents.send('account:loaded', { id: account.id });
@@ -642,7 +616,7 @@ function openAccountWindow(account) {
       webSecurity: true,
       allowRunningInsecureContent: false,
       webviewTag: false,
-      backgroundThrottling: true
+      backgroundThrottling: false
     }
   });
 
@@ -692,12 +666,9 @@ function createManager() {
   installRefreshShortcut(managerWindow.webContents, () => activeView?.webContents);
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
   managerWindow.on('resize', updateActiveViewBounds);
-  startHibernateIdleViews();
   managerWindow.on('closed', () => {
-    if (hibernateIdleViewsTimer) { clearInterval(hibernateIdleViewsTimer); hibernateIdleViewsTimer = null; }
     for (const id of [...accountViews.keys()]) disposeAccountView(id);
     accountViews.clear();
-    accountLastUsed.clear();
     activeView = null;
     activeAccountId = null;
     activeViewDetachedForDialog = false;
