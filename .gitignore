@@ -1,0 +1,36 @@
+# Node / Electron
+node_modules/
+**/node_modules/
+dist/
+out/
+release/
+
+# Local translation runtime and downloaded models
+offline/
+models/
+*.model
+*.bin
+*.safetensors
+
+# Local app/account data and secrets
+.env
+.env.*
+!.env.example
+**/.data/
+**/session/
+**/sessions/
+**/profile/
+**/profiles/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
