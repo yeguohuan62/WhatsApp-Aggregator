@@ -80,8 +80,12 @@ module.exports = function install(file, openManager) {
   }, 1000).unref();
   return {
     get locked() { return locked; },
+    get enabled() { return pins.enabled; },
     start() { if (pins.enabled) show(true); else openManager(); },
-    attach(win) {
+    lockNow(win) { if (pins.enabled) lock(); else show(false, win); },
+    configure(win) { show(false, win); },
+    attach(win, { menu = true } = {}) {
+      if (!menu) return;
       win.setMenu(Menu.buildFromTemplate([{ label: '应用锁', submenu: [
         { label: '立即锁屏', accelerator: 'Ctrl+Shift+L', click: () => pins.enabled ? lock() : show(false, win) },
         { label: '锁屏设置', click: () => show(false, win) }

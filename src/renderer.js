@@ -1,4 +1,30 @@
 const $ = (id) => document.getElementById(id);
+(() => {
+  const api = window.waApp;
+  const maximize = $('windowMaximize');
+  function renderMaximized(value) {
+    document.body.classList.toggle('is-maximized', value);
+    maximize.title = value ? '还原' : '最大化';
+    maximize.setAttribute('aria-label', maximize.title);
+  }
+  $('windowMinimize').addEventListener('click', () => api.minimizeWindow().catch(console.error));
+  maximize.addEventListener('click', () => api.toggleMaximizeWindow().catch(console.error));
+  $('windowClose').addEventListener('click', () => api.closeWindow().catch(console.error));
+  $('titlebar').addEventListener('dblclick', event => {
+    if (!event.target.closest('.window-controls')) api.toggleMaximizeWindow().catch(console.error);
+  });
+  api.onMaximizedChanged(renderMaximized);
+  api.isWindowMaximized().then(renderMaximized).catch(console.error);
+  const lockButton = $('appLock');
+  const refreshLockStatus = () => api.isLockEnabled().then(enabled => {
+    lockButton.classList.toggle('is-enabled', enabled);
+    lockButton.title = enabled ? '应用锁已启用' : '应用锁未启用';
+    lockButton.setAttribute('aria-label', lockButton.title);
+  }).catch(console.error);
+  lockButton.addEventListener('click', () => api.showLockMenu().catch(console.error));
+  window.addEventListener('focus', refreshLockStatus);
+  refreshLockStatus();
+})();
 let accounts = [];
 let activeId = null;
 const unreadAccounts = new Set();
@@ -442,6 +468,16 @@ loadTheme();
   const COLLAPSE_KEY = 'wa-utility-rail-collapsed';
 
   const root = document.documentElement;
+  const contentEl = document.querySelector('.workspace');
+  let boundsFrame = 0;
+  function sendBounds() {
+    cancelAnimationFrame(boundsFrame);
+    boundsFrame = requestAnimationFrame(() => {
+      const rect = contentEl.getBoundingClientRect();
+      window.waApp.setContentBounds({ x: rect.x, y: rect.y, width: rect.width, height: rect.height }).catch(() => {});
+    });
+  }
+  new ResizeObserver(sendBounds).observe(contentEl);
   const minLeft = 210, maxLeft = 420, minRight = 318, maxRight = 420;
   let compact = localStorage.getItem("compactAccounts")==="1";
   let leftWidth = 212, rightWidth = 344;
@@ -483,6 +519,7 @@ loadTheme();
     utilityToggle.setAttribute('aria-label', utilityCollapsed ? '展开右侧功能栏' : '收起右侧功能栏');
     utilityToggle.title = utilityCollapsed ? '展开右侧功能栏' : '收起右侧功能栏';
     window.waApp.setLayoutWidths({ left: effectiveLeft, right: utilityCollapsed ? 0 : effectiveRight }).catch(() => {});
+    sendBounds();
   };
   const persist = () => {
     try { localStorage.setItem('wa-layout-widths', JSON.stringify({left:leftWidth,right:rightWidth})); } catch {}

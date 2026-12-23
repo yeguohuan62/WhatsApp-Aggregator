@@ -13,11 +13,19 @@ const run = async () => {
     const sample = await router.google('Hola, buenos días. ¿Cómo estás?');
     console.log('Google sample OK',sample);
   } catch (err) { console.log('Google sample unavailable',err.name,err.message); }
-  const win = new BrowserWindow({width:1200,height:740,show:false,webPreferences:{preload:path.join(source,'preload.js')}});
+  const win = new BrowserWindow({width:1200,height:740,show:false,frame:false,webPreferences:{preload:path.join(source,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   const js = code => win.webContents.executeJavaScriptInIsolatedWorld(1007,[{code}]);
+  let contentBounds, toggleCount = 0, lockMenuCount = 0;
   ipcMain.handle('accounts:list',()=>Array.from({length:8},(_,i)=>({id:String(i),name:'Account '+i})));
   ipcMain.handle('translation:bundled',()=>true);
   ipcMain.handle('ui:set-layout-widths',()=>true);
+  ipcMain.handle('ui:set-content-bounds',(_event, bounds)=>{contentBounds = bounds; return true});
+  ipcMain.handle('window:is-maximized',()=>false);
+  ipcMain.handle('window:toggle-maximize',()=>{toggleCount++});
+  ipcMain.handle('window:minimize',()=>{});
+  ipcMain.handle('window:close',()=>{});
+  ipcMain.handle('lock:menu',()=>{lockMenuCount++});
+  ipcMain.handle('lock:status',()=>false);
   await win.loadFile(path.join(source,'index.html'));
   await new Promise(r=>setTimeout(r,500));
   for(const w of [1024,1366,1920]){
@@ -27,8 +35,16 @@ const run = async () => {
       const b=document.querySelector(s).getBoundingClientRect(); return [b.left,b.top,b.width,b.height]
     })`);
     console.log('Layout',w,JSON.stringify(dims));
-    assert(dims[0][2]<300 && dims[1][3]>200 && dims[2][0]>=210 && dims[2][1]<20 && dims[4][2]>180);
+    assert(dims[0][2]<300 && dims[1][3]>200 && dims[2][0]>=210 && dims[2][1]>=36 && dims[4][2]>180);
+    assert(contentBounds && Math.abs(contentBounds.x-dims[2][0])<1 && Math.abs(contentBounds.y-dims[2][1])<1 && Math.abs(contentBounds.width-dims[2][2])<1);
   }
+  await js(`document.querySelector('#windowMaximize').click();document.querySelector('#appLock').click();void 0`);
+  await new Promise(r=>setTimeout(r,100));
+  assert.equal(toggleCount,1);
+  assert.equal(lockMenuCount,1);
+  win.webContents.send('window:maximized-changed',true);
+  await new Promise(r=>setTimeout(r,100));
+  assert(await js(`document.body.classList.contains('is-maximized') && document.querySelector('#windowMaximize').title === '还原'`));
   const html = '<div id="main"><header><span title="Test">Test</span></header><div class="message-in" data-id="false_123456789@lid_x"><span class="selectable-text">Bueno. Luego veo. Estoy en la calle ahora.</span></div></div>';
   await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
   const info = await js('('+readContact.toString()+')()');

@@ -8,6 +8,14 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="titlebar" id="titlebar">
+    <div class="titlebar-brand"><img src="assets/dragon-logo.svg" alt=""><span>卓子强WhatsApp聚合多开</span></div>
+    <div class="window-controls">
+      <button id="windowMinimize" type="button" aria-label="最小化" title="最小化"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10"/></svg></button>
+      <button id="windowMaximize" type="button" aria-label="最大化" title="最大化"><svg class="maximize-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10"/></svg><svg class="restore-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 4V2h9v9h-2M2 5h9v9H2z"/></svg></button>
+      <button id="windowClose" class="window-close" type="button" aria-label="关闭" title="关闭"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+  </header>
   <div class="shell">
     <header class="account-dock">
       <div class="brand"><img class="brand-icon" src="assets/dragon-logo.svg" alt="卓子强龙形标志"><div class="brand-copy"><b>卓子强出品</b><small>账号工作台</small><small class="brand-contact">✈@zhuoziqiang</small></div></div>
@@ -15,6 +23,7 @@
       <button id="addBtn" title="添加账号" aria-label="添加账号" class="add-account"><span class="add-symbol">＋</span> 添加账号 <kbd>Ctrl N</kbd></button>
       <div class="side-heading"><span>账号空间</span><span id="totalCount">0 / 20</span></div>
       <div id="accountNav" class="account-nav"></div>
+      <button id="appLock" class="app-lock" type="button" aria-label="应用锁" title="应用锁"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span class="lock-indicator" aria-hidden="true"></span></button>
       <button id="compactAccounts" title="收起账号栏" aria-label="收起账号栏">«</button>
     </header>
     <div class="layout-splitter left-splitter" role="separator" aria-label="调整账号栏宽度" tabindex="0" data-split="left"></div>

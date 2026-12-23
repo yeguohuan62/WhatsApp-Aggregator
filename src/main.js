@@ -225,6 +225,7 @@ function assertTrustedManager(event) {
   if (isDestroyedSafely(managerWindow) || isDestroyedSafely(managerWindow?.webContents) || event.sender !== managerWindow.webContents) {
     throw new Error('拒绝来自非管理窗口的 IPC 请求');
   }
+  if (event.senderFrame !== event.sender.mainFrame) throw new Error('拒绝来自子页面的 IPC 请求');
   if (!isTrustedManagerUrl(event.senderFrame?.url || '', path.join(__dirname, 'index.html'))) {
     throw new Error('IPC 来源页面不受信任');
   }
@@ -412,16 +413,22 @@ function sendAccounts() {
   }
 }
 let managerLayoutWidths = { left: SIDEBAR_WIDTH, right: 260 };
+let managerContentRect = null;
 function contentBounds() {
   const { width, height } = managerWindow.getContentBounds();
-  const inset = 8;
+  if (managerContentRect) {
+    const x = Math.max(0, Math.min(width, Math.round(managerContentRect.x)));
+    const y = Math.max(36, Math.min(height, Math.round(managerContentRect.y)));
+    return { x, y, width: Math.max(0, Math.min(width - x, Math.round(managerContentRect.width))),
+      height: Math.max(0, Math.min(height - y, Math.round(managerContentRect.height))) };
+  }
   const leftRail = managerLayoutWidths.left;
   const rightRail = managerLayoutWidths.right === 0 ? 28 : managerLayoutWidths.right;
   return {
-    x: inset + leftRail,
-    y: inset,
-    width: Math.max(240, width - leftRail - rightRail - inset * 2),
-    height: Math.max(240, height - inset * 2)
+    x: leftRail,
+    y: 36,
+    width: Math.max(0, width - leftRail - rightRail),
+    height: Math.max(0, height - 36)
   };
 }
 function detachActiveView() {
@@ -649,6 +656,8 @@ function createManager() {
     height: 850,
     minWidth: 980,
     minHeight: 650,
+    frame: false,
+    resizable: true,
     title: '卓子强WhatsApp聚合多开 V6',
     backgroundColor: '#111b21',
     autoHideMenuBar: true,
@@ -662,19 +671,59 @@ function createManager() {
       webviewTag: false
     }
   });
-  appLock.attach(managerWindow);
+  appLock.attach(managerWindow, { menu: false });
+  managerWindow.setMenu(null);
   installRefreshShortcut(managerWindow.webContents, () => activeView?.webContents);
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
-  managerWindow.on('resize', updateActiveViewBounds);
+  managerWindow.on('resize', () => { managerContentRect = null; updateActiveViewBounds(); });
+  const reportMaximized = () => {
+    if (!isDestroyedSafely(managerWindow)) managerWindow.webContents.send('window:maximized-changed', managerWindow.isMaximized());
+  };
+  managerWindow.on('maximize', reportMaximized);
+  managerWindow.on('unmaximize', reportMaximized);
+  managerWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'l') {
+      event.preventDefault();
+      appLock.lockNow(managerWindow);
+    }
+  });
   managerWindow.on('closed', () => {
     for (const id of [...accountViews.keys()]) disposeAccountView(id);
     accountViews.clear();
     activeView = null;
     activeAccountId = null;
     activeViewDetachedForDialog = false;
+    managerContentRect = null;
     managerWindow = null;
   });
 }
+
+for (const [channel, action] of Object.entries({
+  'window:minimize': win => win.minimize(),
+  'window:toggle-maximize': win => win.isMaximized() ? win.unmaximize() : win.maximize(),
+  'window:close': win => win.close(),
+  'window:is-maximized': win => win.isMaximized()
+})) {
+  ipcMain.handle(channel, event => { assertTrustedManager(event); return action(managerWindow); });
+}
+
+ipcMain.handle('lock:menu', (event) => {
+  assertTrustedManager(event);
+  const win = managerWindow;
+  Menu.buildFromTemplate([
+    { label: '立即锁屏', click: () => appLock.lockNow(win) },
+    { label: '锁屏设置', click: () => appLock.configure(win) }
+  ]).popup({ window: win });
+});
+ipcMain.handle('lock:status', event => { assertTrustedManager(event); return appLock.enabled; });
+
+ipcMain.handle('ui:set-content-bounds', (event, rect) => {
+  assertTrustedManager(event);
+  if (!rect || !['x', 'y', 'width', 'height'].every(key => Number.isFinite(rect[key])) ||
+      rect.width < 0 || rect.height < 0 || rect.y < 36) throw new Error('窗口内容区域无效');
+  managerContentRect = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+  updateActiveViewBounds();
+});
 
 ipcMain.handle('ui:set-layout-widths', (event, widths) => {
   assertTrustedManager(event);

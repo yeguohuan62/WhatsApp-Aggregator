@@ -9,6 +9,14 @@ function subscribe(channel, callback) {
 }
 
 contextBridge.exposeInMainWorld('waApp', {
+  minimizeWindow: () => ipcRenderer.invoke('window:minimize'),
+  toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
+  closeWindow: () => ipcRenderer.invoke('window:close'),
+  isWindowMaximized: () => ipcRenderer.invoke('window:is-maximized'),
+  onMaximizedChanged: callback => subscribe('window:maximized-changed', callback),
+  showLockMenu: () => ipcRenderer.invoke('lock:menu'),
+  isLockEnabled: () => ipcRenderer.invoke('lock:status'),
+  setContentBounds: bounds => ipcRenderer.invoke('ui:set-content-bounds', bounds),
   listAccounts: () => ipcRenderer.invoke('accounts:list'),
   showAccountContextMenu: (payload) => ipcRenderer.invoke('accounts:show-context-menu', payload),
   contact: () => ipcRenderer.invoke('contact:read'),

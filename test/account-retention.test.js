@@ -36,10 +36,11 @@ test('switching accounts retains their views past the former idle timeout', () =
     path: require('node:path'),
     BrowserWindow: class {
       constructor() {
-        this.webContents = {send() {}};
+        this.webContents = {send() {}, on() {}};
         this.contentView = {addChildView() {}, removeChildView() {}};
       }
       loadFile() {}
+      setMenu() {}
       on() {}
       focus() {}
     }
@@ -48,7 +49,7 @@ test('switching accounts retains their views past the former idle timeout', () =
   vm.runInContext(
     extract('function detachActiveView()', 'function updateActiveViewBounds()') +
     extract('function showAccountView(account)', 'function openAccountWindow(account)') +
-    extract('function createManager()', 'ipcMain.handle('), context);
+    extract('function createManager()', 'for (const [channel, action]'), context);
   context.createManager();
   context.showAccountView({id:'first'});
   const first = views.get('first');

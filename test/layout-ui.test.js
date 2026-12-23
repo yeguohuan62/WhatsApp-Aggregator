@@ -26,9 +26,10 @@ test('right utility panel has a persistent accessible collapse control', () => {
   assert.match(css, /\.shell\.utility-collapsed \.utility-sidebar\s*\{\s*display:none/s);
 });
 
-test('native WhatsApp view bounds respect the rounded frame inset and collapsed rail handle', () => {
-  assert.match(main, /const inset = 8/);
-  assert.match(main, /x: inset \+ leftRail/);
+test('native WhatsApp view bounds begin below the titlebar and follow the workspace', () => {
+  assert.match(main, /y: 36/);
+  assert.match(main, /ui:set-content-bounds/);
+  assert.match(renderer, /contentEl\.getBoundingClientRect\(\)/);
   assert.match(main, /rightRail = managerLayoutWidths\.right === 0 \? 28/);
-  assert.match(main, /height: Math\.max\(240, height - inset \* 2\)/);
+  assert.match(main, /height: Math\.max\(0, height - 36\)/);
 });
