@@ -49,6 +49,7 @@ const run = async () => {
   await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
   const info = await js('('+readContact.toString()+')()');
   assert.equal(info.name,'Test');
+  assert.equal(info.number,'');
   await js(`document.querySelector('#main header span').onclick=()=>{
     const drawer = document.createElement('div');
     drawer.dataset.testid='contact-info-drawer';
