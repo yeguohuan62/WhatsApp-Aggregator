@@ -10,28 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  prune:
-    if: github.event.head_commit.message == 'Prune 91 approved installer artifacts and retain future uploads for three days'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - uses: actions/github-script@v7
-        with:
-          script: |
-            const targets = [15753623945,15744210181,15739120093,15731481389,15716573978,15716347457,15716175540,15713665119,15644836618,15626141027,15624377228,15621387831,15622890750,15622356004,15619608871,15619797042,15619333961,15623030380,15621442368,15619576967,15619298992,15622575734,15621670909,15621415961,15619986683,15622335785,15616981883,15617409376,15615978823,15618160352,15616073475,15615402551,15614572251,15615248202,15613517361,15614326828,15551124262,15552640974,15537192518,15538575311,15534747938,15534280791,15534740078,15534280660,15534530207,15532558325,15531024778,15533351774,15532132880,15527897012,15525899732,15525934326,15526173980,15526972119,15526962157,15525238507,15524360348,15520640382,15519826184,15520650256,15518242494,15519281551,15519092948,15517742675,15519455908,15499252643,15498967791,15499017731,15500770425,15498281221,15497026798,15497651927,15496566803,15494649923,15495164738,15494699765,15495863868,15495379296,15495583396,15496521917,15494981830,15494104580,15490258466,15492035734,15492395463,15486942478,15486842909,15487057240,15487192194,15486258846,15434569650]
-            const repo = context.repo
-            const all = await github.paginate(github.rest.actions.listArtifactsForRepo, {...repo, per_page: 100})
-            const packages = all.filter(x => x.name === 'WhatsApp-Aggregator-Windows').sort((a,b)=>b.id-a.id)
-            const allowed = new Set(packages.slice(3).map(x=>x.id))
-            if (targets.length !== 91 || !targets.every(id=>allowed.has(id))) throw Error('inventory changed')
-            for (const artifact_id of targets) {
-              await github.rest.actions.deleteArtifact({...repo, artifact_id})
-              core.info('Removed '+artifact_id)
-              await new Promise(done=>setTimeout(done,1100))
-            }
   build:
-    if: github.event.head_commit.message != 'Prune 91 approved installer artifacts and retain future uploads for three days'
     runs-on: windows-latest
     steps:
       - name: Checkout source
