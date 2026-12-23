@@ -50,12 +50,13 @@ function buildTranslationInsertScript(messageId, translation, sourceText, provid
     'let panel = message.querySelector(":scope > .zq-translation-result");' +
     'if (!panel) {' +
       'panel = document.createElement("div"); panel.className = "zq-translation-result";' +
-      'panel.style.cssText = "margin:6px 0 0;padding:7px 9px;border-top:1px solid rgba(120,140,130,.22);font-size:12px;line-height:1.55;color:#a8e6c0;white-space:pre-wrap;overflow-wrap:anywhere;";' +
-      'const label = document.createElement("div"); label.textContent = ' + JSON.stringify('中文 · ' + provider) + '; label.style.cssText = "font-size:10px;font-weight:650;opacity:.75;margin-bottom:3px;";' +
-      'const body = document.createElement("div"); body.className = "zq-translation-text"; panel.append(label, body); message.appendChild(panel);' +
+      'panel.dataset.zqDirection = message.matches(".message-out") ? "out" : "in";' +
+      'panel.style.cssText = "box-sizing:border-box;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;font-size:12px;line-height:1.55;color:#a8e6c0;";' +
+      'const label = document.createElement("div"); label.className = "zq-translation-label"; label.textContent = ' + JSON.stringify('中文 · ' + provider) + ';' +
+      'const body = document.createElement("div"); body.className = "zq-translation-text";' +
+      'panel.append(label, body); message.appendChild(panel);' +
     '}' +
     'panel.querySelector(".zq-translation-text").textContent = translation; return true;' +
   '})()';
 }
-
 module.exports = { hasBundle, pythonExecutable, translateSpanishToChinese, buildTranslationInsertScript };
