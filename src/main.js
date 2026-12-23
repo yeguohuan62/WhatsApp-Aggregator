@@ -33,6 +33,19 @@ const TRANSLATION_FALLBACK_CSS = `
     word-break: break-word !important;
     flex: 0 1 auto !important;
   }
+  /* Keep the bubble and its translation in one vertical message stack. */
+  #main .message-out:has(> .zq-translation-result) {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-end !important;
+    min-width: 0 !important;
+  }
+  #main .message-in:has(> .zq-translation-result) {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    min-width: 0 !important;
+  }
   #main .message-out > .zq-translation-result,
   #main .message-out .zq-translation-result[data-zq-direction="out"] {
     margin-left: auto !important;
