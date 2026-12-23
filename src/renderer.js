@@ -585,7 +585,7 @@ loadTheme();
 })();
 
 
-let noteKey = '', currentZone = '', profileSignature = '', manuallyParsedPhone = null;
+let noteKey = '', currentZone = '', profileSignature = '', manuallyParsedPhone = null, manualPhoneExpanded = true;
 function tickClock() {
   $('clientTime').textContent = currentZone ? new Intl.DateTimeFormat('zh-CN', {
     timeZone: currentZone, month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
@@ -602,6 +602,9 @@ function showContact(info) {
   $('clientName').textContent = i.name || i.number || '请选择聊天';
   const phoneInfo = manuallyParsedPhone || (i.number ? i : null);
   $('clientPhone').textContent = phoneInfo?.number || '暂未读取';
+  manualPhoneExpanded = !phoneInfo?.number;
+  $('manualPhoneForm').hidden = !manualPhoneExpanded;
+  $('manualPhoneToggle').textContent = manualPhoneExpanded ? '收起手动输入' : '手动修改/解析';
   $('phoneStatus').textContent = i.phoneSaveError ? '号码已读取，但本机保存失败' : i.phoneSaved ? '号码已保存到本机' : phoneInfo ? '号码已解析' : '暂未读取';
   $('clientRegion').textContent = phoneInfo?.region || '暂未读取';
   $('clientHint').textContent = phoneInfo?.region ? '时间按号码地区或所选时区估算' : '号码未提供，请手动输入';
@@ -618,6 +621,13 @@ function showContact(info) {
   picker.value = currentZone;
   tickClock();
 }
+$('manualPhoneToggle').addEventListener('click', () => {
+  manualPhoneExpanded = !manualPhoneExpanded;
+  $('manualPhoneForm').hidden = !manualPhoneExpanded;
+  $('manualPhoneToggle').textContent = manualPhoneExpanded ? '收起手动输入' : '手动修改/解析';
+  if (manualPhoneExpanded) $('manualPhone').focus();
+});
+
 $('manualPhoneForm').addEventListener('submit', async event => {
   event.preventDefault();
   const raw = $('manualPhone').value.trim();
@@ -634,6 +644,9 @@ $('manualPhoneForm').addEventListener('submit', async event => {
       account: activeId, name, number: parsed.number
     });
     $('manualPhone').value = '';
+    manualPhoneExpanded = false;
+    $('manualPhoneForm').hidden = true;
+    $('manualPhoneToggle').textContent = '手动修改/解析';
     profileSignature = '';
     await refreshContact();
   } catch (error) {
