@@ -785,12 +785,13 @@ ipcMain.handle('accounts:list', (event) => {
 });
 
 const {readyChat, runInChat} = require('./chat-page');
+const contactPhoneStore = require('./contact-store');
 const photoRefresh = new WeakMap();
 ipcMain.handle('contact:read', async event => {
   assertTrustedManager(event);
   const contents = getLiveWebContents(activeView);
   const account = activeAccountId;
-  if (!contents || !readyChat(contents)) return null;
+  if (!contents || !account || !readyChat(contents)) return null;
   const {readContact, details} = require('./contact');
   const refresh = (photoRefresh.get(contents) || 0) <= Date.now();
   const info = await runInChat(contents,'(' + readContact.toString() + ')('+refresh+')');
@@ -804,13 +805,32 @@ ipcMain.handle('contact:read', async event => {
       if (!picture.isEmpty()) info.photo = 'data:image/jpeg;base64,' + picture.toJPEG(86).toString('base64');
     }
   }
-  if (contents !== getLiveWebContents(activeView) || appLock.locked) return null;
+  if (contents !== getLiveWebContents(activeView) || appLock.locked || account !== activeAccountId) return null;
   if (refresh) photoRefresh.set(contents,Date.now()+(info.photo ? 60000 : 7000));
-  return {account, ...details(info)};
+  const current = details(info);
+  // Persist only a number already visible in WhatsApp's open contact-information panel.
+  if (current.number && current.name) {
+    contactPhoneStore.saveContactPhone(app.getPath('userData'), account, current.name, current.number);
+  }
+  const saved = current.name
+    ? contactPhoneStore.getContactPhone(app.getPath('userData'), account, current.name)
+    : null;
+  const resolved = details({ ...info, number: current.number || saved?.number || '' });
+  return {account, ...resolved, phoneSaved: !!(current.number || saved?.number)};
 });
 ipcMain.handle('contact:parse-phone', (event, value) => {
   assertTrustedManager(event);
   return require('./contact').parseManualPhone(value);
+});
+ipcMain.handle('contact:save-phone', (event, payload) => {
+  assertTrustedManager(event);
+  const account = activeAccountId;
+  if (!account || payload?.account !== account || !readAccounts().some(item => item.id === account)) {
+    throw new Error('当前聊天已切换，请重新选择联系人后保存号码');
+  }
+  const name = String(payload?.name || '').trim();
+  if (!name || name.length > 100) throw new Error('联系人名称无效，无法保存号码');
+  return contactPhoneStore.saveContactPhone(app.getPath('userData'), account, name, payload?.number);
 });
 ipcMain.handle('translation:bundled', event => {
   assertTrustedManager(event);
