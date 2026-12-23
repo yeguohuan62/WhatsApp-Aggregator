@@ -77,6 +77,21 @@ const run = async () => {
   assert.equal(checks,0);
   console.log('Incoming, outgoing, history and metadata-only messages passed. Idle scans:',checks);
   assert(/[\u4e00-\u9fff]/.test(output));
+  const css = require('node:fs').readFileSync(path.join(source,'main.js'),'utf8')
+    .split('const TRANSLATION_FALLBACK_CSS = '+String.fromCharCode(96))[1].split(String.fromCharCode(96))[0];
+  await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(
+    '<div id="main" style="width:400px"><div class="message-out" style="display:flex;justify-content:flex-end"><div style="width:160px;background:green" data-pre-plain-text="m"><span class="selectable-text">Hola</span></div></div></div>'));
+  await win.webContents.insertCSS(css,{cssOrigin:'user'});
+  const msg = await js('('+scan.toString()+')()');
+  assert(await js(local.buildTranslationInsertScript(msg.messageId,'你好'+'a'.repeat(120),msg.text,'Google')));
+  assert(await js(`(() => {
+    const panel = document.querySelector('[data-pre-plain-text] > .zq-translation-result');
+    const rect = panel.getBoundingClientRect();
+    return rect.top >= document.querySelector('.selectable-text').getBoundingClientRect().bottom &&
+      Math.abs(rect.right-panel.parentElement.getBoundingClientRect().right)<1 &&
+      rect.width<=160 && panel.scrollWidth<=panel.clientWidth;
+  })()`));
+  assert.equal(await js('('+scan.toString()+')()'),null);
 };
 setTimeout(()=>app.exit(1),100000);
 app.whenReady().then(run).then(()=>app.exit(0),err=>{console.error(err.stack);app.exit(1)});

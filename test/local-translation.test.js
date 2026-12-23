@@ -10,7 +10,7 @@ test('translation insertion uses textContent and targets incoming message nodes'
   assert.match(script, /zq-translation-label/);
   assert.match(script, /zq-translation-text/);
   assert.match(script, /zqDirection/);
-  assert.match(script, /message\.appendChild\(panel\)/);
+  assert.match(script, /host\.appendChild\(panel\)/);
   assert.doesNotMatch(script, /innerHTML/);
 });
 
@@ -70,7 +70,7 @@ test('translation fallback CSS is injected into account views after main-frame n
   const main = fs.readFileSync(require.resolve('../src/main.js'), 'utf8');
   assert.match(main, /TRANSLATION_FALLBACK_CSS/);
   assert.match(main, /contents\.insertCSS\(TRANSLATION_FALLBACK_CSS, \{ cssOrigin: 'user' \}\)/);
-  assert.match(main, /did-start-navigation/);
+  assert.match(main, /did-navigate/);
   assert.match(main, /did-finish-load/);
   assert.match(main, /__zqTranslationCssInjected/);
   assert.match(main, /__zqTranslationCssPending/);

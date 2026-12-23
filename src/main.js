@@ -33,26 +33,11 @@ const TRANSLATION_FALLBACK_CSS = `
     word-break: break-word !important;
     flex: 0 1 auto !important;
   }
-  /* Keep the bubble and its translation in one vertical message stack. */
-  #main .message-out:has(> .zq-translation-result) {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: flex-end !important;
-    min-width: 0 !important;
-  }
-  #main .message-in:has(> .zq-translation-result) {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    min-width: 0 !important;
-  }
-  #main .message-out > .zq-translation-result,
-  #main .message-out .zq-translation-result[data-zq-direction="out"] {
+  #main .zq-translation-result[data-zq-direction="out"] {
     margin-left: auto !important;
     margin-right: 0 !important;
   }
-  #main .message-in > .zq-translation-result,
-  #main .message-in .zq-translation-result[data-zq-direction="in"] {
+  #main .zq-translation-result[data-zq-direction="in"] {
     margin-left: 0 !important;
     margin-right: auto !important;
   }
@@ -516,8 +501,7 @@ function createAccountView(account) {
   view.__zqTranslationCssNavigation = 0;
   view.__zqTranslationCssKey = null;
   installNavigationGuards(view.webContents, account.id);
-  view.webContents.on('did-start-navigation', (_event, _url, _isInPlace, isMainFrame) => {
-    if (!isMainFrame) return;
+  view.webContents.on("did-navigate", () => {
     view.__zqTranslationCssNavigation++;
     view.__zqTranslationCssInjected = false;
     view.__zqTranslationCssPending = false;
@@ -526,6 +510,7 @@ function createAccountView(account) {
   view.webContents.on('did-finish-load', () => {
     const contents = getLiveWebContents(view);
     if (!contents || view.__zqTranslationCssInjected || view.__zqTranslationCssPending) return;
+    if (!contents.getURL().startsWith(WA_URL)) return;
     view.__zqTranslationCssPending = true;
     const navigation = view.__zqTranslationCssNavigation;
     contents.insertCSS(TRANSLATION_FALLBACK_CSS, { cssOrigin: 'user' })

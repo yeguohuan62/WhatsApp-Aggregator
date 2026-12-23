@@ -8,7 +8,7 @@ test('existing visible incoming chat without data-id gets a translation, never a
   const body = {};
   let panel;
   const row = {
-    dataset:{}, closest: () => null,
+    dataset:{}, matches:()=>false, closest: () => null,
     querySelector: selector => selector === '.message-in, .message-out' ? null : selector.startsWith(':scope') ? panel : source,
     getBoundingClientRect: () => ({width:250, top:20, bottom:80}),
     appendChild: child => { panel = child; }
@@ -16,7 +16,7 @@ test('existing visible incoming chat without data-id gets a translation, never a
 
   const ctx = vm.createContext({crypto:require('node:crypto'), innerHeight:600, document:{
     querySelectorAll: () => [row],
-    createElement: () => ({style:{},append(){},querySelector:()=>body})
+    createElement: () => ({dataset:{},style:{},append(){},querySelector:()=>body})
   }});
   const read = () => vm.runInContext('('+scan.toString()+')()',ctx);
   const item = read();

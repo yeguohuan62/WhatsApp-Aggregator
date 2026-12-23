@@ -47,14 +47,17 @@ function buildTranslationInsertScript(messageId, translation, sourceText, provid
     'if (!message || message.closest("[contenteditable=true]")) return false;' +
     'const source = message.querySelector(".selectable-text:not([data-testid*=quoted] *), [data-testid=msg-text]:not([data-testid*=quoted] *)") || (message.matches?.("[data-pre-plain-text]") ? message : null) || message.querySelector("[data-pre-plain-text]:not(:has([data-testid*=quoted]))");' +
     'if ((source?.textContent || source?.innerText || "").trim() !== ' + JSON.stringify(sourceText) + ') return false;' +
-    'let panel = message.querySelector(":scope > .zq-translation-result");' +
+    'if ((message.closest("[data-id]")?.getAttribute("data-id") || "") !== message.dataset.zqKey) return false;' +
+    'const bubble = source?.closest?.("[data-pre-plain-text]");' +
+    'const host = bubble && message.contains(bubble) ? bubble : source === message ? message : source?.parentElement || message;' +
+    'let panel = message.querySelector(":scope .zq-translation-result");' +
     'if (!panel) {' +
       'panel = document.createElement("div"); panel.className = "zq-translation-result";' +
-      'panel.dataset.zqDirection = message.matches(".message-out") ? "out" : "in";' +
+      'panel.dataset.zqDirection = message.closest(".message-out, [data-id^=true_]") ? "out" : "in";' +
       'panel.style.cssText = "box-sizing:border-box;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;font-size:12px;line-height:1.55;color:#a8e6c0;";' +
       'const label = document.createElement("div"); label.className = "zq-translation-label"; label.textContent = ' + JSON.stringify('中文 · ' + provider) + ';' +
       'const body = document.createElement("div"); body.className = "zq-translation-text";' +
-      'panel.append(label, body); message.appendChild(panel);' +
+      'panel.append(label, body); host.appendChild(panel);' +
     '}' +
     'panel.querySelector(".zq-translation-text").textContent = translation; return true;' +
   '})()';
