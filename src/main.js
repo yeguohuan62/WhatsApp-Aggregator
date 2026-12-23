@@ -809,14 +809,19 @@ ipcMain.handle('contact:read', async event => {
   if (refresh) photoRefresh.set(contents,Date.now()+(info.photo ? 60000 : 7000));
   const current = details(info);
   // Persist only a number already visible in WhatsApp's open contact-information panel.
+  let saveError = '';
   if (current.number && current.name) {
-    contactPhoneStore.saveContactPhone(app.getPath('userData'), account, current.name, current.number);
+    try { contactPhoneStore.saveContactPhone(app.getPath('userData'), account, current.name, current.number); }
+    catch (error) { saveError = error.message || '保存号码失败'; }
   }
-  const saved = current.name
-    ? contactPhoneStore.getContactPhone(app.getPath('userData'), account, current.name)
-    : null;
+  let saved = null;
+  try {
+    saved = current.name
+      ? contactPhoneStore.getContactPhone(app.getPath('userData'), account, current.name)
+      : null;
+  } catch (error) { saveError = saveError || error.message || '读取已保存号码失败'; }
   const resolved = details({ ...info, number: current.number || saved?.number || '' });
-  return {account, ...resolved, phoneSaved: !!(current.number || saved?.number)};
+  return {account, ...resolved, phoneSaved: !!(current.number || saved?.number), phoneSaveError: saveError};
 });
 ipcMain.handle('contact:parse-phone', (event, value) => {
   assertTrustedManager(event);
