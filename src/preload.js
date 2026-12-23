@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('waApp', {
   showAccountContextMenu: (payload) => ipcRenderer.invoke('accounts:show-context-menu', payload),
   contact: () => ipcRenderer.invoke('contact:read'),
   parsePhone: phone => ipcRenderer.invoke('contact:parse-phone', phone),
+  saveContactPhone: data => ipcRenderer.invoke('contact:save-phone', data),
   scanIncoming: () => ipcRenderer.invoke('translation:scan'),
   bundled: () => ipcRenderer.invoke('translation:bundled'),
   setupLocalTranslation: () => ipcRenderer.invoke('translation:setup'),
