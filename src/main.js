@@ -245,6 +245,14 @@ function installRefreshShortcut(webContents, getTarget = () => webContents) {
     target.reload();
   });
 }
+function installLockShortcut(webContents) {
+  webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'l') {
+      event.preventDefault();
+      if (!isDestroyedSafely(managerWindow)) appLock.lockNow(managerWindow);
+    }
+  });
+}
 function refreshAccountPage(webContents, accountId) {
   if (isDestroyedSafely(webContents) || webContents.isCrashed()) {
     throw new Error('当前账号页面不可用，请重新选择账号');
@@ -507,6 +515,7 @@ function createAccountView(account) {
       });
   });
   installRefreshShortcut(view.webContents);
+  installLockShortcut(view.webContents);
   view.webContents.on('did-start-loading', () => {
     view.__waLoaded = false;
     if (!isDestroyedSafely(managerWindow)) {
@@ -674,6 +683,7 @@ function createManager() {
   appLock.attach(managerWindow, { menu: false });
   managerWindow.setMenu(null);
   installRefreshShortcut(managerWindow.webContents, () => activeView?.webContents);
+  installLockShortcut(managerWindow.webContents);
   managerWindow.loadFile(path.join(__dirname, 'index.html'));
   managerWindow.on('resize', () => { managerContentRect = null; updateActiveViewBounds(); });
   const reportMaximized = () => {
@@ -681,12 +691,6 @@ function createManager() {
   };
   managerWindow.on('maximize', reportMaximized);
   managerWindow.on('unmaximize', reportMaximized);
-  managerWindow.webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.control && input.shift && input.key.toLowerCase() === 'l') {
-      event.preventDefault();
-      appLock.lockNow(managerWindow);
-    }
-  });
   managerWindow.on('closed', () => {
     for (const id of [...accountViews.keys()]) disposeAccountView(id);
     accountViews.clear();

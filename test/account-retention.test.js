@@ -22,6 +22,7 @@ test('switching accounts retains their views past the former idle timeout', () =
     clearUnreadState() {},
     updateActiveViewBounds() {},
     installRefreshShortcut() {},
+    installLockShortcut() {},
     contentBounds: () => ({}),
     createAccountView(account) {
       const view = {setBounds() {}, webContents: {isCrashed: () => false,
