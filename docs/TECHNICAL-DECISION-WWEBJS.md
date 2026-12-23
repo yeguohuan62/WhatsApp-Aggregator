@@ -95,3 +95,8 @@ The production Electron session architecture remains in place. Each account alre
 - A successful configuration check means the Electron Session accepted the proxy rules; it does not prove that the proxy server is reachable or that WhatsApp is accessible through it.
 
 Electron API reference: https://www.electronjs.org/docs/latest/api/structures/proxy-config and https://www.electronjs.org/docs/latest/api/session#setproxyconfig
+
+
+## POC retirement (2026-12-23)
+
+The isolated whatsapp-web.js proof-of-concept source and its dedicated CI workflow were removed from the active repository. The recorded dependency audit had reported multiple moderate/high vulnerabilities, and the POC had not passed real login, multi-account isolation, proxy isolation, or capacity acceptance gates. It was not part of the production Electron build. Keep this decision record for traceability; do not restore the POC or add whatsapp-web.js to production without a fresh security and architecture review.
