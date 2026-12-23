@@ -32,7 +32,7 @@ function details(info) {
   const zones=code?tz.getCountry(code)?.timezones||[]:[];
   const zone=code==='AR'?'America/Argentina/Buenos_Aires':zones.length===1?zones[0]:'';
   const region=code?new Intl.DisplayNames(['zh-CN'],{type:'region'}).of(code):'';
-  const id=number||(!info.group&&info.name?'name:'+String(info.name).slice(0,100):'');
+  const id=info.name?'name:'+String(info.name).trim().normalize('NFKC').toLocaleLowerCase().slice(0,100):(number?'phone:'+number:'');
   return {number,region,zone,zones,id,name:String(info.name||'').slice(0,100),group:!!info.group,photo:typeof info.photo==='string'&&/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]{1,30000}$/.test(info.photo)?info.photo:''};
 }
 function parseManualPhone(raw) {
