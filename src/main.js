@@ -13,6 +13,55 @@ const MAX_ACCOUNTS = 20;
 const SIDEBAR_WIDTH = 224;
 const IDLE_VIEW_TTL_MS = 10 * 60 * 1000;
 const HIBERNATE_CHECK_INTERVAL_MS = 60 * 1000;
+
+// User-origin fallback styles for translation panels attached to WhatsApp message nodes.
+const TRANSLATION_FALLBACK_CSS = `
+  #main .zq-translation-result {
+    display: block !important;
+    position: static !important;
+    float: none !important;
+    clear: both !important;
+    box-sizing: border-box !important;
+    width: fit-content !important;
+    min-width: 0 !important;
+    max-width: min(100%, 34rem, calc(100vw - 48px)) !important;
+    margin-top: 5px !important;
+    margin-bottom: 0 !important;
+    padding: 6px 8px !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    flex: 0 1 auto !important;
+  }
+  #main .message-out > .zq-translation-result,
+  #main .message-out .zq-translation-result[data-zq-direction="out"] {
+    margin-left: auto !important;
+    margin-right: 0 !important;
+  }
+  #main .message-in > .zq-translation-result,
+  #main .message-in .zq-translation-result[data-zq-direction="in"] {
+    margin-left: 0 !important;
+    margin-right: auto !important;
+  }
+  #main .zq-translation-result .zq-translation-label {
+    display: block !important;
+    max-width: 100% !important;
+    font-size: 10px !important;
+    line-height: 1.4 !important;
+    font-weight: 650 !important;
+    opacity: .75 !important;
+    margin-bottom: 3px !important;
+  }
+  #main .zq-translation-result .zq-translation-text {
+    display: block !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+`;
+
 // Keep each opened account WebContentsView alive until the user closes the app or deletes that account.
 const WA_URL = 'https://web.whatsapp.com/';
 const WA_ORIGIN = 'https://web.whatsapp.com';
@@ -449,7 +498,34 @@ function createAccountView(account) {
 
   view.__waFailed = false;
   view.__waLoaded = false;
+  view.__zqTranslationCssInjected = false;
+  view.__zqTranslationCssPending = false;
+  view.__zqTranslationCssNavigation = 0;
+  view.__zqTranslationCssKey = null;
   installNavigationGuards(view.webContents, account.id);
+  view.webContents.on('did-start-navigation', (_event, _url, _isInPlace, isMainFrame) => {
+    if (!isMainFrame) return;
+    view.__zqTranslationCssNavigation++;
+    view.__zqTranslationCssInjected = false;
+    view.__zqTranslationCssPending = false;
+    view.__zqTranslationCssKey = null;
+  });
+  view.webContents.on('did-finish-load', () => {
+    const contents = getLiveWebContents(view);
+    if (!contents || view.__zqTranslationCssInjected || view.__zqTranslationCssPending) return;
+    view.__zqTranslationCssPending = true;
+    const navigation = view.__zqTranslationCssNavigation;
+    contents.insertCSS(TRANSLATION_FALLBACK_CSS, { cssOrigin: 'user' })
+      .then(key => {
+        if (view.__zqTranslationCssNavigation !== navigation || contents.isDestroyed()) return;
+        view.__zqTranslationCssKey = key;
+        view.__zqTranslationCssInjected = true;
+      })
+      .catch(error => console.warn('WhatsApp 翻译兜底样式注入失败：', error))
+      .finally(() => {
+        if (view.__zqTranslationCssNavigation === navigation) view.__zqTranslationCssPending = false;
+      });
+  });
   installRefreshShortcut(view.webContents);
   view.webContents.on('did-start-loading', () => {
     view.__waLoaded = false;
