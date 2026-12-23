@@ -602,7 +602,7 @@ function showContact(info) {
   $('clientName').textContent = i.name || i.number || '请选择聊天';
   const phoneInfo = manuallyParsedPhone || (i.number ? i : null);
   $('clientPhone').textContent = phoneInfo?.number || '暂未读取';
-  $('phoneStatus').textContent = i.phoneSaved ? '号码已保存到本机' : phoneInfo ? '号码已解析' : '暂未读取';
+  $('phoneStatus').textContent = i.phoneSaveError ? '号码已读取，但本机保存失败' : i.phoneSaved ? '号码已保存到本机' : phoneInfo ? '号码已解析' : '暂未读取';
   $('clientRegion').textContent = phoneInfo?.region || '暂未读取';
   $('clientHint').textContent = phoneInfo?.region ? '时间按号码地区或所选时区估算' : '号码未提供，请手动输入';
   if (i.id?.startsWith('name:')) $('clientHint').textContent = '按会话名称保存，同名会话共享笔记';
