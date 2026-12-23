@@ -48,3 +48,20 @@ test('native view remains below titlebar and is clipped to content bounds', () =
   assert.equal(bounds.width,790);
   assert.equal(bounds.height,664);
 });
+
+test('lock shortcut works while the WhatsApp view has focus', () => {
+  let listener, prevented = false, lockedWindow;
+  const managerWindow = {};
+  const context = {
+    managerWindow,
+    isDestroyedSafely: () => false,
+    appLock: {lockNow(win) {lockedWindow = win;}}
+  };
+  const start = main.indexOf('function installLockShortcut(');
+  const end = main.indexOf('\n}', start) + 2;
+  vm.runInNewContext(main.slice(start, end) + '\nthis.install = installLockShortcut;', context);
+  context.install({on(_name, fn) {listener = fn;}});
+  listener({preventDefault() {prevented = true;}}, {type:'keyDown',control:true,shift:true,key:'L'});
+  assert.equal(prevented, true);
+  assert.equal(lockedWindow, managerWindow);
+});
