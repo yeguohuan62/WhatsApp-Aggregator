@@ -203,6 +203,7 @@ async function selectAccount(id) {
     $('engineError').hidden = true;
     $('translationStatus').textContent = '等待聊天文字';
     requestAnimationFrame(()=>$('accountNav').querySelector('.active')?.scrollIntoView({inline:'nearest',block:'nearest'}));
+    manuallyParsedPhone = null;
     showContact(null);
     render();
     $('welcome').hidden = true;
@@ -601,7 +602,7 @@ function showContact(info) {
   $('clientName').textContent = i.name || i.number || '请选择聊天';
   const phoneInfo = manuallyParsedPhone || (i.number ? i : null);
   $('clientPhone').textContent = phoneInfo?.number || '暂未读取';
-  $('phoneStatus').textContent = phoneInfo ? '号码已解析' : '暂未读取';
+  $('phoneStatus').textContent = i.phoneSaved ? '号码已保存到本机' : phoneInfo ? '号码已解析' : '暂未读取';
   $('clientRegion').textContent = phoneInfo?.region || '暂未读取';
   $('clientHint').textContent = phoneInfo?.region ? '时间按号码地区或所选时区估算' : '号码未提供，请手动输入';
   if (i.id?.startsWith('name:')) $('clientHint').textContent = '按会话名称保存，同名会话共享笔记';
@@ -620,14 +621,24 @@ function showContact(info) {
 $('manualPhoneForm').addEventListener('submit', async event => {
   event.preventDefault();
   const raw = $('manualPhone').value.trim();
-  if (!raw) { manuallyParsedPhone = null; profileSignature = ''; refreshContact(); return; }
+  if (!raw) return;
+  const name = $('clientName').textContent.trim();
+  if (!activeId || !name || name === '请选择聊天') {
+    $('phoneStatus').textContent = '请先打开一个联系人聊天';
+    return;
+  }
   try {
-    manuallyParsedPhone = await window.waApp.parsePhone(raw);
-    if (!manuallyParsedPhone) throw new Error('号码无效，请输入含国家区号的号码');
+    const parsed = await window.waApp.parsePhone(raw);
+    if (!parsed) throw new Error('号码无效，请输入含国家区号的号码');
+    manuallyParsedPhone = await window.waApp.saveContactPhone({
+      account: activeId, name, number: parsed.number
+    });
+    $('manualPhone').value = '';
     profileSignature = '';
-    showContact({name:$('clientName').textContent,id:noteKey});
+    await refreshContact();
   } catch (error) {
-    $('phoneStatus').textContent = error.message || '号码解析失败';
+    manuallyParsedPhone = null;
+    $('phoneStatus').textContent = error.message || '号码解析或保存失败';
   }
 });
 $('clientZone').onchange = e => {
