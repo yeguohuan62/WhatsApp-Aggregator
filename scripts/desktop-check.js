@@ -56,6 +56,7 @@ const run = async () => {
     drawer.innerHTML='<span>Test</span><span dir="ltr">+54 9 11 1234 5678</span>';
     document.body.append(drawer);
   };
+  document.querySelector('#main header span').click();
   const avatar = document.createElement('canvas');
   avatar.style.cssText='position:fixed;bottom:16px;left:20px;width:32px;height:32px';
   document.body.append(avatar); void 0`);
