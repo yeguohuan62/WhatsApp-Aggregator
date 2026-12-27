@@ -18,6 +18,8 @@ contextBridge.exposeInMainWorld('waApp', {
   isLockEnabled: () => ipcRenderer.invoke('lock:status'),
   setContentBounds: bounds => ipcRenderer.invoke('ui:set-content-bounds', bounds),
   listAccounts: () => ipcRenderer.invoke('accounts:list'),
+  saveProxy: data => ipcRenderer.invoke('proxy:save', data),
+  testProxy: data => ipcRenderer.invoke('proxy:test', data),
   showAccountContextMenu: (payload) => ipcRenderer.invoke('accounts:show-context-menu', payload),
   contact: () => ipcRenderer.invoke('contact:read'),
   parsePhone: phone => ipcRenderer.invoke('contact:parse-phone', phone),

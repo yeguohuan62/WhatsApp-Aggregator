@@ -63,6 +63,28 @@
           <div class="auto-line"><small class="translation-local-note">收发正文发往 Google</small><span id="translationStatus">正在检测</span></div>
           <button id="installTranslationEngine" class="side-link translation-install" type="button">安装本地翻译引擎</button>
         </section>
+        <details id="accountProxyPanel" class="account-proxy-panel">
+          <summary><svg class="proxy-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg><b>独立代理</b><span id="proxyBadge" class="proxy-badge">未选择</span><svg class="proxy-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary>
+          <form id="proxyForm" autocomplete="off">
+            <div class="proxy-account"><span>当前账号</span><strong id="proxyAccountName">请选择账号</strong></div>
+            <fieldset id="proxyFields" disabled>
+              <label class="proxy-switch"><span>启用独立代理</span><input type="checkbox" id="proxyEnabled" role="switch"></label>
+              <div class="proxy-grid">
+                <label>协议<select id="proxyProtocol"><option value="http">HTTP</option><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label>
+                <label>端口<input id="proxyPort" type="number" min="1" max="65535" placeholder="1080" inputmode="numeric"></label>
+              </div>
+              <label>服务器地址<input id="proxyHost" maxlength="253" placeholder="IP 或域名" spellcheck="false"></label>
+              <label>代理认证<select id="proxyAuthMode"><option value="none">无需认证</option><option value="keep" disabled>保留已保存认证</option><option value="replace">输入用户名和密码</option></select></label>
+              <div id="proxyCredentials" hidden>
+                <label>用户名<input id="proxyUsername" maxlength="512" autocomplete="off" spellcheck="false"></label>
+                <label>密码<input id="proxyPassword" type="password" maxlength="512" autocomplete="new-password"></label>
+              </div>
+              <div class="proxy-actions"><button id="proxyTest" type="button">检测连接</button><button id="proxySave" type="submit">保存并应用</button></div>
+            </fieldset>
+            <p id="proxyStatus" role="status" aria-live="polite">请选择左侧账号</p>
+            <small class="proxy-help">仅作用于当前 WhatsApp 账号；启用后不自动回退至系统代理。检测请求发往 WhatsApp，不发送聊天内容。HTTP / SOCKS5 的认证传输本身不加密，HTTPS 代理更适合需要加密连接的场景。</small>
+          </form>
+        </details>
         <button id="quickRepliesBtn" class="side-link quick-replies-button"><span aria-hidden="true">✎</span> 快捷回复 <span class="side-link-arrow">›</span></button>
       </div>
       <div class="utility-bottom">
@@ -76,7 +98,6 @@
       <input type="hidden" id="accountId">
       <label>账号名称<input id="accountName" maxlength="40" placeholder="例如：工作号 01" required></label>
       <label>备注<input id="accountNote" maxlength="100" placeholder="可选，例如：客户服务"></label>
-      <label>独立代理地址<input id="accountProxy" maxlength="512" placeholder="http://127.0.0.1:8080 或 socks5://127.0.0.1:1080"><small class="proxy-help">仅作用于当前账号。支持 HTTP / SOCKS5；暂不支持代理用户名和密码。留空则使用系统代理设置。</small></label>
       <div class="dialog-actions"><button type="button" id="cancelDialog" class="secondary">取消</button><button type="submit" class="primary">保存</button></div>
     </form>
   </dialog>

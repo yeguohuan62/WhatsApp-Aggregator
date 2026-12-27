@@ -43,7 +43,96 @@ function avatarHtml(a) {
   const photo = photos.get(a.id);
   return photo ? '<img alt="" src="' + esc(photo) + '">' : '<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></svg>';
 }
+let proxyFormId = null;
+let proxyFormSignature = '';
+const proxyBusy = new Set();
+const proxyFeedback = new Map();
+function syncProxyPanel(force = false) {
+  const account = accounts.find(item => item.id === activeId);
+  const id = account?.id || null;
+  const signature = JSON.stringify([id, account?.proxyUrl, account?.proxyEnabled, account?.hasProxyAuth]);
+  const changed = signature !== proxyFormSignature;
+  $('proxyAccountName').textContent = account?.name || '请选择账号';
+  $('proxyBadge').textContent = !account ? '未选择' : account.proxyEnabled ? '已启用' : '系统';
+  $('proxyBadge').classList.toggle('is-on', !!account?.proxyEnabled);
+  $('proxyFields').disabled = !account || proxyBusy.has(id);
+  if (!changed && !force) return;
+  proxyFormId = id;
+  proxyFormSignature = signature;
+  $('proxyEnabled').checked = !!account?.proxyEnabled;
+  let url;
+  try { url = new URL(account?.proxyUrl || ''); } catch {}
+  const kind = url?.protocol.slice(0, -1) || 'http';
+  $('proxyProtocol').value = kind;
+  $('proxyHost').value = url?.hostname || '';
+  $('proxyPort').value = url ? url.port || (kind === 'https' ? '443' : '80') : '';
+  const keep = $('proxyAuthMode').querySelector('[value="keep"]');
+  keep.disabled = !account?.hasProxyAuth;
+  $('proxyAuthMode').value = account?.hasProxyAuth ? 'keep' : 'none';
+  $('proxyUsername').value = '';
+  $('proxyPassword').value = '';
+  $('proxyCredentials').hidden = true;
+  renderProxyStatus();
+}
+function renderProxyStatus() {
+  const account = accounts.find(item => item.id === proxyFormId);
+  const feedback = proxyFeedback.get(proxyFormId);
+  $('proxyStatus').textContent = feedback?.text || (!account ? '请选择左侧账号' : account.proxyEnabled ? '已配置，尚未检测连接' : '使用系统代理设置');
+  $('proxyStatus').dataset.state = feedback?.state || '';
+}
+function proxyPayload() {
+  const host = $('proxyHost').value.trim();
+  const port = $('proxyPort').value.trim();
+  const protocol = $('proxyProtocol').value;
+  const enabled = $('proxyEnabled').checked;
+  if ((enabled || host || port) && (!host || !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)) throw new Error('请输入服务器地址及有效端口');
+  const cleanHost = host.includes(':') && !host.startsWith('[') ? '[' + host + ']' : host;
+  return { id: proxyFormId, enabled, proxyUrl: host ? protocol + '://' + cleanHost + ':' + port : '',
+    authMode: $('proxyAuthMode').value,
+    username: $('proxyUsername').value, password: $('proxyPassword').value };
+}
+$('proxyAuthMode').addEventListener('change', () => {
+  $('proxyCredentials').hidden = $('proxyAuthMode').value !== 'replace';
+  if ($('proxyCredentials').hidden) { $('proxyUsername').value = ''; $('proxyPassword').value = ''; }
+});
+$('proxyForm').addEventListener('input', () => {
+  proxyFeedback.delete(proxyFormId);
+  $('proxyStatus').textContent = '配置未保存';
+  $('proxyStatus').dataset.state = '';
+});
+async function runProxyAction(testOnly) {
+  const id = proxyFormId;
+  if (!id || proxyBusy.has(id)) return;
+  let data;
+  try { data = proxyPayload(); }
+  catch (error) { proxyFeedback.set(id, { text: error.message, state: 'error' }); renderProxyStatus(); return; }
+  proxyBusy.add(id);
+  proxyFeedback.set(id, { text: testOnly ? '正在检测连接…' : '正在保存并应用…' });
+  syncProxyPanel();
+  renderProxyStatus();
+  try {
+    if (testOnly) {
+      const result = await window.waApp.testProxy(data);
+      proxyFeedback.set(id, { text: '检测通过 · ' + result.latency + ' ms（当前表单）', state: 'ok' });
+    } else {
+      const saved = await window.waApp.saveProxy(data);
+      accounts = accounts.map(item => item.id === id ? saved : item);
+      proxyFeedback.set(id, { text: saved.proxyEnabled ? '已保存并应用 · 建议检测连接' : '已保存 · 使用系统代理', state: 'ok' });
+      if (proxyFormId === id) syncProxyPanel(true);
+    }
+  } catch (error) {
+    proxyFeedback.set(id, { text: (error.message || '代理操作失败').replace(/^Error invoking remote method '[^']+': Error: /, ''), state: 'error' });
+  } finally {
+    proxyBusy.delete(id);
+    syncProxyPanel();
+    if (proxyFormId === id) renderProxyStatus();
+  }
+}
+$('proxyForm').addEventListener('submit', event => { event.preventDefault(); runProxyAction(false); });
+$('proxyTest').addEventListener('click', () => runProxyAction(true));
+
 function render() {
+  syncProxyPanel();
   $('totalCount').textContent = `${accounts.length}/20`;
   $('accountNav').innerHTML = accounts.map((a, i) => `
     <button class="nav-item ${activeId === a.id ? 'active' : ''}" data-id="${esc(a.id)}" draggable="true" title="拖动以调整顺序">\n      <span class="drag-handle" aria-hidden="true">⠿</span>
@@ -198,6 +287,7 @@ $('contextEdit').addEventListener('click', () => {
 window.addEventListener('blur', () => { $('accountContextMenu').hidden = true; });
 async function selectAccount(id) {
   try {
+    if (proxyBusy.has(id)) return;
     unreadAccounts.delete(id);
     activeId = id;
     $('engineError').hidden = true;
@@ -226,7 +316,6 @@ async function showDialog(account = null) {
   $('accountId').value = account?.id || '';
   $('accountName').value = account?.name || '';
   $('accountNote').value = account?.note || '';
-  $('accountProxy').value = account?.proxyUrl || '';
   $('accountDialog').showModal();
   $('accountName').focus();
 }
@@ -245,7 +334,7 @@ $('accountDialog').addEventListener('close', () => {
 });
 $('accountForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const data = { id: editingId, name: $('accountName').value, note: $('accountNote').value, proxyUrl: $('accountProxy').value };
+  const data = { id: editingId, name: $('accountName').value, note: $('accountNote').value };
   try {
     if (editingId) await window.waApp.updateAccount(data);
     else await window.waApp.addAccount(data);
@@ -341,6 +430,10 @@ setTimeout(pollTranslations, 1000);
 
 
 window.waApp.onAccountError(data => {
+  if (accounts.find(item => item.id === data.id)?.proxyEnabled) {
+    proxyFeedback.set(data.id, { text: '页面连接失败，请检测代理', state: 'error' });
+    if (proxyFormId === data.id) renderProxyStatus();
+  }
   if (data.id !== activeId) return;
   $('webPlaceholder').hidden = true;
   $('errorBox').textContent = data.message;

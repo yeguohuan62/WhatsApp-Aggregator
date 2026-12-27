@@ -33,3 +33,15 @@ test('native WhatsApp view bounds begin below the titlebar and follow the worksp
   assert.match(main, /rightRail = managerLayoutWidths\.right === 0 \? 28/);
   assert.match(main, /height: Math\.max\(0, height - 36\)/);
 });
+
+test('independent proxy panel is collapsible, in utility sidebar and not in account dialog', () => {
+  const rail = html.slice(html.indexOf('<aside class="utility-sidebar"'),html.indexOf('</aside>'));
+  assert.match(rail, /<details id="accountProxyPanel" class="account-proxy-panel">/);
+  assert.match(rail, /<summary>[\s\S]*独立代理/);
+  assert.match(rail, /id="proxyTest"/);
+  assert.match(rail, /id="proxyPassword" type="password"/);
+  assert.doesNotMatch(html.slice(html.indexOf('<dialog id="accountDialog"'),html.indexOf('</dialog>')), /accountProxy|独立代理/);
+  assert.match(renderer, /accounts\.find\(item => item\.id === activeId\)/);
+  assert.match(main, /ipcMain\.handle\('proxy:save',[\s\S]*?assertTrustedManager\(event\)/);
+  assert.match(main, /ipcMain\.handle\('proxy:test',[\s\S]*?assertTrustedManager\(event\)/);
+});

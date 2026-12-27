@@ -1,11 +1,16 @@
-const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, Notification, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, shell, session, Menu, Notification, clipboard, safeStorage, net } = require('electron');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const { isValidAccountId, createAccountPartition, isAllowedPermission, isAllowedExternalUrl, isTrustedManagerUrl, parseWhatsAppUnreadCount, isRefreshShortcut } = require('./security');
 const { shouldNotifyUnreadIncrease } = require('./notification-policy');
 const { validateQuickReply, validateQuickReplyList } = require('./quick-replies');
-const { parseAccountProxy } = require('./proxy-config');
+const { parseAccountProxy, proxyIsEnabled, normalizeCredentials, publicAccount, proxyEndpoint } = require('./proxy-config');
+const { createProxyRuntime } = require('./proxy-runtime');
+const proxyRuntime = createProxyRuntime({ safeStorage, net, app });
+const proxySaving = new Set();
+let proxyTesting = false;
+const publicAccounts = items => items.map(publicAccount);
 const scanIncoming = require('./visible-incoming');
 const { translateSpanishToChinese, buildTranslationInsertScript } = require('./local-translation');
 
@@ -131,6 +136,9 @@ function validateAccountData(data) {
     const normalizedName = name.toLocaleLowerCase();
     const partition = createAccountPartition(id);
     parseAccountProxy(item.proxyUrl || '');
+    if (item.proxyEnabled === true && !item.proxyUrl) throw new Error('已启用的代理缺少地址');
+    if (item.proxyAuth != null && (typeof item.proxyAuth !== 'string' || item.proxyAuth.length > 8192))
+      throw new Error('代理认证配置无效');
     if (ids.has(id) || names.has(normalizedName) || partitions.has(partition)) {
       throw new Error('账号配置包含重复的 ID 或名称');
     }
@@ -338,12 +346,10 @@ function installNavigationGuards(webContents, accountId) {
   });
 }
 async function applyAccountProxy(ses, account) {
-  const proxy = parseAccountProxy(account.proxyUrl || '');
-  await ses.setProxy(proxy.enabled
-    ? { mode: 'fixed_servers', proxyRules: proxy.proxyRules, proxyBypassRules: '<local>' }
-    : { mode: 'system' });
-  if (typeof ses.closeAllConnections === 'function') await ses.closeAllConnections();
-  return proxy;
+  return proxyRuntime.apply(ses, account);
+}
+function applyProxyRtcPolicy(contents, account) {
+  contents?.setWebRTCIPHandlingPolicy(proxyIsEnabled(account) ? 'disable_non_proxied_udp' : 'default');
 }
 function configureWhatsAppSession(ses) {
   ses.setUserAgent(CHROME_UA, 'zh-CN,zh,en-US,en');
@@ -360,7 +366,7 @@ function configureWhatsAppSession(ses) {
 }
 const clearingAccounts = new Set();
 async function clearAccountSession(id, removeRecord = false) {
-  if (clearingAccounts.has(id)) throw new Error('正在清理该账号，请稍候');
+  if (clearingAccounts.has(id) || proxySaving.has(id)) throw new Error('账号正在处理，请稍候');
   clearingAccounts.add(id);
   try {
     await clearSessionData(id);
@@ -368,7 +374,7 @@ async function clearAccountSession(id, removeRecord = false) {
     const next = readAccounts().filter(x => x.id !== id);
     writeAccounts(next);
     sendAccounts();
-    return next;
+    return publicAccounts(next);
   } finally {
     clearingAccounts.delete(id);
   }
@@ -407,6 +413,7 @@ async function clearSessionData(id) {
     await ses.clearStorageData();
     await ses.clearCache();
     await ses.clearAuthCache();
+    proxyRuntime.release(ses);
   } catch (error) {
     throw new Error(`账号登录数据清理失败，账号记录将保留以便重试：${error.message}`);
   }
@@ -417,7 +424,7 @@ async function clearSessionData(id) {
 }
 function sendAccounts() {
   if (!isDestroyedSafely(managerWindow)) {
-    managerWindow.webContents.send('accounts:updated', readAccounts());
+    managerWindow.webContents.send('accounts:updated', publicAccounts(readAccounts()));
   }
 }
 let managerLayoutWidths = { left: SIDEBAR_WIDTH, right: 260 };
@@ -484,6 +491,7 @@ function createAccountView(account) {
     }
   });
 
+  applyProxyRtcPolicy(view.webContents, account);
   view.__waFailed = false;
   view.__waLoaded = false;
   view.__zqTranslationCssInjected = false;
@@ -636,6 +644,7 @@ function openAccountWindow(account) {
     }
   });
 
+  applyProxyRtcPolicy(win.webContents, account);
   appLock.attach(win);
   installNavigationGuards(win.webContents, account.id);
   installRefreshShortcut(win.webContents);
@@ -781,7 +790,7 @@ ipcMain.handle('accounts:show-context-menu', (event, payload) => {
 
 ipcMain.handle('accounts:list', (event) => {
   assertTrustedManager(event);
-  return readAccounts();
+  return publicAccounts(readAccounts());
 });
 
 const {readyChat, runInChat} = require('./chat-page');
@@ -913,7 +922,7 @@ ipcMain.handle('accounts:reorder', (event, orderedIds) => {
   const reordered = requestedIds.map(id => byId.get(id));
   writeAccounts(reordered);
   sendAccounts();
-  return reordered;
+  return publicAccounts(reordered);
 });
 
 ipcMain.handle('accounts:add', (event, payload) => {
@@ -925,13 +934,12 @@ ipcMain.handle('accounts:add', (event, payload) => {
   const note = String(payload?.note || '').trim();
   if (!name) throw new Error('请输入账号名称');
   if (items.some(x => x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
-  const proxy = parseAccountProxy(payload?.proxyUrl || '');
-  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note, proxyUrl: proxy.proxyUrl });
+  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note, proxyUrl: '' });
   writeAccounts(items);
   sendAccounts();
-  return items;
+  return publicAccounts(items);
 });
-ipcMain.handle('accounts:update', async (event, payload) => {
+ipcMain.handle('accounts:update', (event, payload) => {
   assertTrustedManager(event);
   const items = readAccounts();
   const item = items.find(x => x.id === payload?.id);
@@ -939,40 +947,87 @@ ipcMain.handle('accounts:update', async (event, payload) => {
   const name = String(payload.name || '').trim();
   if (!name) throw new Error('账号名称不能为空');
   if (items.some(x => x.id !== item.id && x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
-  const nextProxyUrl = String(payload.proxyUrl || '').trim();
-  const nextProxy = parseAccountProxy(nextProxyUrl);
-  const previousProxyUrl = item.proxyUrl || '';
-  const partition = accountPartition(item.id);
-  const ses = session.fromPartition(partition);
-  const proxyChanged = nextProxy.proxyUrl !== previousProxyUrl;
-  const hasLivePage = accountViews.has(item.id) || accountWindows.has(item.id);
-  if (hasLivePage && proxyChanged) await applyAccountProxy(ses, { proxyUrl: nextProxyUrl });
   item.name = name;
   item.note = String(payload.note || '').trim();
-  item.proxyUrl = nextProxy.proxyUrl;
-  try {
-    writeAccounts(items);
-  } catch (error) {
-    if (hasLivePage && proxyChanged) {
-      try { await applyAccountProxy(ses, { proxyUrl: previousProxyUrl }); } catch {}
-    }
-    throw error;
-  }
-  const view = accountViews.get(item.id);
-  if (proxyChanged) {
-    const viewContents = getLiveWebContents(view);
-    if (viewContents) viewContents.reload();
-    const win = accountWindows.get(item.id);
-    const windowContents = getLiveWebContents(win);
-    if (windowContents) windowContents.reload();
-  }
+  writeAccounts(items);
   sendAccounts();
-  return items;
+  return publicAccounts(items);
+});
+
+function proxyDraft(account, payload) {
+  if (typeof payload?.enabled !== 'boolean') throw new Error('代理启用状态无效');
+  const { proxyUrl } = parseAccountProxy(payload.proxyUrl);
+  if (payload.enabled && !proxyUrl) throw new Error('请填写代理地址和端口');
+  let proxyAuth;
+  if (payload.authMode === 'keep') {
+    if (proxyUrl !== account.proxyUrl || !account.proxyAuth) throw new Error('代理地址已变更，请重新输入认证信息');
+    proxyAuth = account.proxyAuth;
+  } else if (payload.authMode === 'replace') {
+    if (!proxyUrl) throw new Error('请先填写代理地址');
+    proxyAuth = proxyRuntime.encrypt(normalizeCredentials(payload.username, payload.password, proxyEndpoint(proxyUrl).protocol));
+  } else if (payload.authMode !== 'none') throw new Error('认证设置无效');
+  return { ...account, proxyUrl, proxyEnabled: payload.enabled, proxyAuth };
+}
+ipcMain.handle('proxy:save', async (event, payload) => {
+  assertTrustedManager(event);
+  const items = readAccounts();
+  const index = items.findIndex(item => item.id === payload?.id);
+  if (index < 0) throw new Error('找不到该账号');
+  const id = items[index].id;
+  if (proxySaving.has(id) || clearingAccounts.has(id)) throw new Error('账号正在处理，请稍候');
+  const next = proxyDraft(items[index], payload);
+  const previous = items[index];
+  const changed = next.proxyUrl !== previous.proxyUrl || next.proxyAuth !== previous.proxyAuth ||
+    proxyIsEnabled(next) !== proxyIsEnabled(previous);
+  items[index] = next;
+  // Persist first. If application fails, close only the affected pages and keep
+  // the saved proxy selected; never silently reconnect over the system route.
+  writeAccounts(items);
+  proxySaving.add(id);
+  try {
+    if (changed) {
+      const ses = session.fromPartition(accountPartition(id));
+      const live = [getLiveWebContents(accountViews.get(id)), getLiveWebContents(accountWindows.get(id))].filter(Boolean);
+      for (const contents of live) applyProxyRtcPolicy(contents, next);
+      if (live.length) {
+        await applyAccountProxy(ses, next);
+        for (const contents of live) if (!isDestroyedSafely(contents)) contents.loadURL(WA_URL).catch(() => {});
+      } else proxyRuntime.release(ses);
+    }
+    return publicAccount(next);
+  } catch {
+    disposeAccountView(id);
+    const win = accountWindows.get(id);
+    if (!isDestroyedSafely(win)) win.destroy();
+    if (!isDestroyedSafely(managerWindow)) managerWindow.webContents.send('account:error', { id, message: '代理已保存，但应用失败。请检查代理后重新打开账号。' });
+    throw new Error('代理已保存，但连接设置失败；已关闭该账号页面，登录数据未清除');
+  } finally {
+    proxySaving.delete(id);
+    sendAccounts();
+  }
+});
+ipcMain.handle('proxy:test', async (event, payload) => {
+  assertTrustedManager(event);
+  const account = readAccounts().find(item => item.id === payload?.id);
+  if (!account) throw new Error('找不到该账号');
+  if (proxyTesting) throw new Error('已有连接检测正在进行');
+  const next = proxyDraft(account, payload);
+  if (!proxyIsEnabled(next)) throw new Error('请先启用并填写独立代理');
+  proxyTesting = true;
+  const ses = session.fromPartition('proxy-connectivity-test');
+  try {
+    await applyAccountProxy(ses, next);
+    return await proxyRuntime.check(ses);
+  } finally {
+    try { await ses.closeAllConnections(); await ses.clearAuthCache(); } catch {}
+    proxyRuntime.release(ses);
+    proxyTesting = false;
+  }
 });
 ipcMain.handle('accounts:delete', async (event, id) => {
   assertTrustedManager(event);
   const items = readAccounts();
-  if (!items.some(x => x.id === id)) return items;
+  if (!items.some(x => x.id === id)) return publicAccounts(items);
 
   // Delete the account's isolated WhatsApp session before removing its account record.
   // If clearing fails, keep the record so the user can retry instead of silently
@@ -987,6 +1042,7 @@ ipcMain.handle('accounts:clear-session', async (event, id) => {
 });
 ipcMain.handle('accounts:open-window', (event, id) => {
   assertTrustedManager(event);
+  if (proxySaving.has(id)) throw new Error('正在应用代理，请稍候');
   const account = readAccounts().find(x => x.id === id);
   if (!account) throw new Error('找不到该账号');
   openAccountWindow(account);
@@ -994,6 +1050,7 @@ ipcMain.handle('accounts:open-window', (event, id) => {
 });
 ipcMain.handle('accounts:select', (event, id) => {
   assertTrustedManager(event);
+  if (proxySaving.has(id)) throw new Error('正在应用代理，请稍候');
   const account = readAccounts().find(x => x.id === id);
   if (!account) throw new Error('找不到该账号');
   showAccountView(account);

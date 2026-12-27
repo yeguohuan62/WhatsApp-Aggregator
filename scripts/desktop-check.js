@@ -1,4 +1,4 @@
-const {app,BrowserWindow,ipcMain} = require('electron');
+const {app,BrowserWindow,ipcMain,session,safeStorage,net} = require('electron');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const resources = path.resolve('dist/win-unpacked/resources');
@@ -16,7 +16,12 @@ const run = async () => {
   const win = new BrowserWindow({width:1200,height:740,show:false,frame:false,webPreferences:{preload:path.join(source,'preload.js'),contextIsolation:true,nodeIntegration:false,sandbox:true}});
   const js = code => win.webContents.executeJavaScriptInIsolatedWorld(1007,[{code}]);
   let contentBounds, toggleCount = 0, lockMenuCount = 0;
-  ipcMain.handle('accounts:list',()=>Array.from({length:8},(_,i)=>({id:String(i),name:'Account '+i})));
+  const fixtures = Array.from({length:8},(_,i)=>({id:String(i),name:'Account '+i,proxyUrl:i===0?'https://proxy-a.example:443':'',proxyEnabled:i===0,hasProxyAuth:false}));
+  ipcMain.handle('accounts:list',()=>fixtures);
+  ipcMain.handle('accounts:select',()=>true);
+  let proxyPayload;
+  ipcMain.handle('proxy:test',(_event,payload)=>{proxyPayload=payload;return {latency:75,statusCode:200};});
+  ipcMain.handle('proxy:save',(_event,payload)=>{proxyPayload=payload;return {...fixtures[Number(payload.id)],proxyUrl:payload.proxyUrl,proxyEnabled:payload.enabled};});
   ipcMain.handle('translation:bundled',()=>true);
   ipcMain.handle('ui:set-layout-widths',()=>true);
   ipcMain.handle('ui:set-content-bounds',(_event, bounds)=>{contentBounds = bounds; return true});
@@ -38,6 +43,35 @@ const run = async () => {
     assert(dims[0][2]<300 && dims[1][3]>200 && dims[2][0]>=210 && dims[2][1]>=36 && dims[4][2]>180);
     assert(contentBounds && Math.abs(contentBounds.x-dims[2][0])<1 && Math.abs(contentBounds.y-dims[2][1])<1 && Math.abs(contentBounds.width-dims[2][2])<1);
   }
+  // Verify the panel is collapsed by default, opens inside the right rail,
+  // uses the selected account's settings and sends only that account's draft.
+  assert(await js(`!document.querySelector('#accountProxyPanel').open &&
+    document.querySelector('.utility-sidebar').contains(document.querySelector('#accountProxyPanel'))`));
+  await js(`document.querySelector('[data-id="0"]').click();document.querySelector('#accountProxyPanel summary').click();void 0`);
+  await new Promise(r=>setTimeout(r,100));
+  assert(await js(`document.querySelector('#proxyProtocol').value==='https' &&
+    document.querySelector('#proxyPort').value==='443' && document.querySelector('#proxyEnabled').checked`));
+  await js(`document.querySelector('#proxyTest').click();void 0`);
+  await new Promise(r=>setTimeout(r,100));
+  assert.equal(proxyPayload.id,'0');
+  assert.equal(proxyPayload.proxyUrl,'https://proxy-a.example:443');
+  assert(await js(`document.querySelector('#proxyStatus').textContent.includes('75')`));
+  await js(`document.querySelector('[data-id="1"]').click();void 0`);
+  await new Promise(r=>setTimeout(r,100));
+  assert(await js(`!document.querySelector('#proxyEnabled').checked && document.querySelector('#proxyHost').value==='' &&
+    document.querySelector('#proxyAccountName').textContent==='Account 1'`));
+  await js(`document.querySelector('#accountProxyPanel summary').click();void 0`);
+  assert(await js(`!document.querySelector('#accountProxyPanel').open`));
+  const {createProxyRuntime} = require(path.join(source,'proxy-runtime'));
+  const runtime = createProxyRuntime({safeStorage,net,app});
+  const sa=session.fromPartition('desktop-proxy-check-a'),sb=session.fromPartition('desktop-proxy-check-b');
+  await runtime.apply(sa,{proxyUrl:'http://127.0.0.1:18080'});
+  await runtime.apply(sb,{proxyUrl:'socks5://127.0.0.1:18081'});
+  assert.equal(await sa.resolveProxy('https://web.whatsapp.com/'),'PROXY 127.0.0.1:18080');
+  assert.equal(await sa.resolveProxy('http://localhost/'),'PROXY 127.0.0.1:18080');
+  assert.equal(await sb.resolveProxy('https://web.whatsapp.com/'),'SOCKS5 127.0.0.1:18081');
+  runtime.release(sa);runtime.release(sb);
+  console.log('Account-level proxy panel and isolated Chromium rules passed');
   await js(`document.querySelector('#windowMaximize').click();document.querySelector('#appLock').click();void 0`);
   await new Promise(r=>setTimeout(r,100));
   assert.equal(toggleCount,1);
