@@ -92,6 +92,27 @@ function getLiveWebContents(owner) {
 function configPath() {
   return path.join(app.getPath('userData'), 'accounts.json');
 }
+function accountEventsPath() { return path.join(app.getPath('userData'), 'account-events.jsonl'); }
+function recordAccountEvent(accountId, type, details = {}) {
+  const safe = {};
+  for (const [key, value] of Object.entries(details || {})) {
+    if (/(password|secret|token|cookie|auth)/i.test(key)) continue;
+    safe[key] = String(value).slice(0, 300);
+  }
+  try { fs.appendFileSync(accountEventsPath(), JSON.stringify({ at: new Date().toISOString(), accountId, type, ...safe }) + '\n', { encoding: 'utf8', mode: 0o600 }); } catch {}
+}
+function normalizeAccountEnvironment(account) {
+  const timezone = String(account.browserTimezone || '').trim();
+  if (timezone && !/^[-A-Za-z0-9_+]+\/[A-Za-z0-9_+.-]+$/.test(timezone)) throw new Error('浏览器时区无效');
+  return { browserTimezone: timezone, environmentLocked: account.environmentLocked !== false };
+}
+async function applyBrowserEnvironment(contents, account) {
+  if (!contents || !account.browserTimezone || !contents.debugger) return;
+  try {
+    if (!contents.debugger.isAttached()) contents.debugger.attach('1.3');
+    await contents.debugger.sendCommand('Emulation.setTimezoneOverride', { timezoneId: account.browserTimezone });
+  } catch (error) { recordAccountEvent(account.id, 'environment-warning', { message: error.message }); }
+}
 function quickRepliesPath() {
   return path.join(app.getPath('userData'), 'quick-replies.json');
 }
@@ -139,6 +160,7 @@ function validateAccountData(data) {
     if (item.proxyEnabled === true && !item.proxyUrl) throw new Error('已启用的代理缺少地址');
     if (item.proxyAuth != null && (typeof item.proxyAuth !== 'string' || item.proxyAuth.length > 8192))
       throw new Error('代理认证配置无效');
+    normalizeAccountEnvironment(item);
     if (ids.has(id) || names.has(normalizedName) || partitions.has(partition)) {
       throw new Error('账号配置包含重复的 ID 或名称');
     }
@@ -492,6 +514,8 @@ function createAccountView(account) {
   });
 
   applyProxyRtcPolicy(view.webContents, account);
+  applyBrowserEnvironment(view.webContents, account);
+  recordAccountEvent(account.id, 'session-opened', { proxy: proxyIsEnabled(account), timezone: account.browserTimezone || 'system' });
   view.__waFailed = false;
   view.__waLoaded = false;
   view.__zqTranslationCssInjected = false;
@@ -538,6 +562,7 @@ function createAccountView(account) {
   view.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
     if (!isMainFrame || errorCode === -3) return;
     view.__waFailed = true;
+    recordAccountEvent(account.id, 'page-load-failed', { code: errorCode, message: errorDescription });
     if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:error', {
         id: account.id,
@@ -547,6 +572,7 @@ function createAccountView(account) {
   });
   view.webContents.on('render-process-gone', (_event, details) => {
     view.__waFailed = true;
+    recordAccountEvent(account.id, 'render-process-gone', { reason: details.reason });
     disposeAccountView(account.id);
     if (!isDestroyedSafely(managerWindow)) {
       managerWindow.webContents.send('account:error', {
@@ -645,6 +671,8 @@ function openAccountWindow(account) {
   });
 
   applyProxyRtcPolicy(win.webContents, account);
+  applyBrowserEnvironment(win.webContents, account);
+  recordAccountEvent(account.id, 'window-opened', { proxy: proxyIsEnabled(account), timezone: account.browserTimezone || 'system' });
   appLock.attach(win);
   installNavigationGuards(win.webContents, account.id);
   installRefreshShortcut(win.webContents);
@@ -934,7 +962,7 @@ ipcMain.handle('accounts:add', (event, payload) => {
   const note = String(payload?.note || '').trim();
   if (!name) throw new Error('请输入账号名称');
   if (items.some(x => x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
-  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note, proxyUrl: '' });
+  items.push({ id: `${Date.now()}_${Math.random().toString(16).slice(2, 8)}`, name, group, note, proxyUrl: '', browserTimezone: '', environmentLocked: true });
   writeAccounts(items);
   sendAccounts();
   return publicAccounts(items);
@@ -949,6 +977,7 @@ ipcMain.handle('accounts:update', (event, payload) => {
   if (items.some(x => x.id !== item.id && x.name.toLowerCase() === name.toLowerCase())) throw new Error('账号名称已存在');
   item.name = name;
   item.note = String(payload.note || '').trim();
+  normalizeAccountEnvironment(item);
   writeAccounts(items);
   sendAccounts();
   return publicAccounts(items);
@@ -966,7 +995,11 @@ function proxyDraft(account, payload) {
     if (!proxyUrl) throw new Error('请先填写代理地址');
     proxyAuth = proxyRuntime.encrypt(normalizeCredentials(payload.username, payload.password, proxyEndpoint(proxyUrl).protocol));
   } else if (payload.authMode !== 'none') throw new Error('认证设置无效');
-  return { ...account, proxyUrl, proxyEnabled: payload.enabled, proxyAuth };
+  const next = { ...account, proxyUrl, proxyEnabled: payload.enabled, proxyAuth,
+    browserTimezone: String(payload.browserTimezone || account.browserTimezone || '').trim(),
+    environmentLocked: payload.environmentLocked !== false };
+  normalizeAccountEnvironment(next);
+  return next;
 }
 ipcMain.handle('proxy:save', async (event, payload) => {
   assertTrustedManager(event);
@@ -978,7 +1011,7 @@ ipcMain.handle('proxy:save', async (event, payload) => {
   const next = proxyDraft(items[index], payload);
   const previous = items[index];
   const changed = next.proxyUrl !== previous.proxyUrl || next.proxyAuth !== previous.proxyAuth ||
-    proxyIsEnabled(next) !== proxyIsEnabled(previous);
+    proxyIsEnabled(next) !== proxyIsEnabled(previous) || next.browserTimezone !== previous.browserTimezone || next.environmentLocked !== previous.environmentLocked;
   items[index] = next;
   // Persist first. If application fails, close only the affected pages and keep
   // the saved proxy selected; never silently reconnect over the system route.
@@ -988,12 +1021,13 @@ ipcMain.handle('proxy:save', async (event, payload) => {
     if (changed) {
       const ses = session.fromPartition(accountPartition(id));
       const live = [getLiveWebContents(accountViews.get(id)), getLiveWebContents(accountWindows.get(id))].filter(Boolean);
-      for (const contents of live) applyProxyRtcPolicy(contents, next);
+      for (const contents of live) { applyProxyRtcPolicy(contents, next); applyBrowserEnvironment(contents, next); }
       if (live.length) {
         await applyAccountProxy(ses, next);
         for (const contents of live) if (!isDestroyedSafely(contents)) contents.loadURL(WA_URL).catch(() => {});
       } else proxyRuntime.release(ses);
     }
+    recordAccountEvent(id, 'proxy-updated', { enabled: proxyIsEnabled(next), timezone: next.browserTimezone || 'system' });
     return publicAccount(next);
   } catch {
     disposeAccountView(id);

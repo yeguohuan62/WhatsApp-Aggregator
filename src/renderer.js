@@ -50,7 +50,7 @@ const proxyFeedback = new Map();
 function syncProxyPanel(force = false) {
   const account = accounts.find(item => item.id === activeId);
   const id = account?.id || null;
-  const signature = JSON.stringify([id, account?.proxyUrl, account?.proxyEnabled, account?.hasProxyAuth]);
+  const signature = JSON.stringify([id, account?.proxyUrl, account?.proxyEnabled, account?.hasProxyAuth, account?.browserTimezone, account?.environmentLocked]);
   const changed = signature !== proxyFormSignature;
   $('proxyAccountName').textContent = account?.name || '请选择账号';
   $('proxyBadge').textContent = !account ? '未选择' : account.proxyEnabled ? '已启用' : '系统';
@@ -66,6 +66,8 @@ function syncProxyPanel(force = false) {
   $('proxyProtocol').value = kind;
   $('proxyHost').value = url?.hostname || '';
   $('proxyPort').value = url ? url.port || (kind === 'https' ? '443' : '80') : '';
+  $('proxyTimezone').value = account?.browserTimezone || '';
+  $('environmentLocked').checked = account?.environmentLocked !== false;
   const keep = $('proxyAuthMode').querySelector('[value="keep"]');
   keep.disabled = !account?.hasProxyAuth;
   $('proxyAuthMode').value = account?.hasProxyAuth ? 'keep' : 'none';
@@ -77,7 +79,8 @@ function syncProxyPanel(force = false) {
 function renderProxyStatus() {
   const account = accounts.find(item => item.id === proxyFormId);
   const feedback = proxyFeedback.get(proxyFormId);
-  $('proxyStatus').textContent = feedback?.text || (!account ? '请选择左侧账号' : account.proxyEnabled ? '已配置，尚未检测连接' : '使用系统代理设置');
+  const consistency = account?.proxyEnabled && account?.browserTimezone ? ' · 已固定时区' : '';
+  $('proxyStatus').textContent = feedback?.text || (!account ? '请选择左侧账号' : account.proxyEnabled ? '已配置，尚未检测连接' + consistency : '使用系统代理设置');
   $('proxyStatus').dataset.state = feedback?.state || '';
 }
 function proxyPayload() {
@@ -88,6 +91,8 @@ function proxyPayload() {
   if ((enabled || host || port) && (!host || !/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)) throw new Error('请输入服务器地址及有效端口');
   const cleanHost = host.includes(':') && !host.startsWith('[') ? '[' + host + ']' : host;
   return { id: proxyFormId, enabled, proxyUrl: host ? protocol + '://' + cleanHost + ':' + port : '',
+    browserTimezone: $('proxyTimezone').value,
+    environmentLocked: $('environmentLocked').checked,
     authMode: $('proxyAuthMode').value,
     username: $('proxyUsername').value, password: $('proxyPassword').value };
 }

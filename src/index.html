@@ -74,6 +74,9 @@
                 <label>端口<input id="proxyPort" type="number" min="1" max="65535" placeholder="1080" inputmode="numeric"></label>
               </div>
               <label>服务器地址<input id="proxyHost" maxlength="253" placeholder="IP 或域名" spellcheck="false"></label>
+              <label>浏览器时区<select id="proxyTimezone"><option value="">跟随系统</option><option value="America/Argentina/Buenos_Aires">阿根廷 / 布宜诺斯艾利斯</option><option value="America/Sao_Paulo">巴西 / 圣保罗</option><option value="America/New_York">美国 / 纽约</option><option value="America/Los_Angeles">美国 / 洛杉矶</option><option value="Europe/Madrid">西班牙 / 马德里</option><option value="Asia/Shanghai">中国 / 上海</option><option value="Asia/Tokyo">日本 / 东京</option></select></label>
+              <label class="proxy-switch"><span>锁定账号环境</span><input type="checkbox" id="environmentLocked" role="switch" checked></label>
+              <small class="proxy-help">锁定后代理、时区和语言不会在运行中被误改。</small>
               <label>代理认证<select id="proxyAuthMode"><option value="none">无需认证</option><option value="keep" disabled>保留已保存认证</option><option value="replace">输入用户名和密码</option></select></label>
               <div id="proxyCredentials" hidden>
                 <label>用户名<input id="proxyUsername" maxlength="512" autocomplete="off" spellcheck="false"></label>
