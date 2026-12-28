@@ -25,6 +25,29 @@ const $ = (id) => document.getElementById(id);
   window.addEventListener('focus', refreshLockStatus);
   refreshLockStatus();
 })();
+
+// Glass capability state is renderer-only. The CSS surface remains available
+// when GPU compositing is unavailable, but its blur and backdrop sampling are
+// removed to keep the controls opaque and readable.
+(() => {
+  const root = document.documentElement;
+  const reducedTransparency = window.matchMedia('(prefers-reduced-transparency: reduce)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const applyPreferences = () => {
+    root.classList.toggle('glass-reduced-transparency', reducedTransparency.matches);
+    root.classList.toggle('glass-reduced-motion', reducedMotion.matches);
+  };
+  applyPreferences();
+  reducedTransparency.addEventListener?.('change', applyPreferences);
+  reducedMotion.addEventListener?.('change', applyPreferences);
+  window.waApp.getGlassCapabilities().then(capabilities => {
+    root.classList.toggle('glass-gpu-disabled', !capabilities?.gpuGlassAvailable);
+    root.dataset.gpuCompositing = capabilities?.gpuCompositing || 'unknown';
+  }).catch(() => {
+    root.classList.add('glass-gpu-disabled');
+    root.dataset.gpuCompositing = 'unknown';
+  });
+})();
 let accounts = [];
 let activeId = null;
 const unreadAccounts = new Set();

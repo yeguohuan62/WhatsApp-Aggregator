@@ -748,6 +748,19 @@ for (const [channel, action] of Object.entries({
   ipcMain.handle(channel, event => { assertTrustedManager(event); return action(managerWindow); });
 }
 
+ipcMain.handle('glass:capabilities', event => {
+  assertTrustedManager(event);
+  let gpu = {};
+  try { gpu = app.getGPUFeatureStatus(); } catch (error) { gpu = { error: error.message }; }
+  const compositing = String(gpu.compositing || '').toLowerCase();
+  return {
+    platform: process.platform,
+    gpuCompositing: compositing,
+    gpuGlassAvailable: compositing === 'enabled',
+    cssBackdropSupported: true
+  };
+});
+
 ipcMain.handle('lock:menu', (event) => {
   assertTrustedManager(event);
   const win = managerWindow;

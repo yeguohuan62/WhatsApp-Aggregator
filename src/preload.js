@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('waApp', {
   toggleMaximizeWindow: () => ipcRenderer.invoke('window:toggle-maximize'),
   closeWindow: () => ipcRenderer.invoke('window:close'),
   isWindowMaximized: () => ipcRenderer.invoke('window:is-maximized'),
+  getGlassCapabilities: () => ipcRenderer.invoke('glass:capabilities'),
   onMaximizedChanged: callback => subscribe('window:maximized-changed', callback),
   showLockMenu: () => ipcRenderer.invoke('lock:menu'),
   isLockEnabled: () => ipcRenderer.invoke('lock:status'),

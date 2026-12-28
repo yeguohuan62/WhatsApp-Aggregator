@@ -45,3 +45,14 @@ test('independent proxy panel is collapsible, in utility sidebar and not in acco
   assert.match(main, /ipcMain\.handle\('proxy:save',[\s\S]*?assertTrustedManager\(event\)/);
   assert.match(main, /ipcMain\.handle\('proxy:test',[\s\S]*?assertTrustedManager\(event\)/);
 });
+
+test('glass phase 2 exposes GPU and accessibility fallbacks without touching the workspace surface', () => {
+  assert.match(main, /ipcMain\.handle\('glass:capabilities'/);
+  assert.match(renderer, /getGlassCapabilities\(\)/);
+  assert.match(renderer, /glass-gpu-disabled/);
+  assert.match(css, /--glass-blur/);
+  assert.match(css, /prefers-reduced-transparency/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /glass-gpu-disabled \.glass-surface/);
+  assert.doesNotMatch(css, /\.workspace\.glass-surface/);
+});
