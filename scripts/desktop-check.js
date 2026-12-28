@@ -7,7 +7,10 @@ const local = require(path.join(source,'local-translation'));
 const scan = require(path.join(source,'visible-incoming'));
 const {readContact} = require(path.join(source,'contact'));
 const run = async () => {
-  assert(local.hasBundle());
+  // The offline translation runtime is now optional and installed under the
+  // user's data directory. The packaged desktop check must work before it is
+  // installed, while still exercising the Google/local fallback path below.
+  console.log('Bundled offline translation:', local.hasBundle() ? 'yes' : 'optional/not installed');
   const router = require(path.join(source,'translation-router'));
   try {
     const sample = await router.google('Hola, buenos días. ¿Cómo estás?');

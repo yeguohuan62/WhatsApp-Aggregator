@@ -7,6 +7,7 @@ const css = fs.readFileSync(path.join(__dirname, '../src/style.css'), 'utf8');
 const renderer = fs.readFileSync(path.join(__dirname, '../src/renderer.js'), 'utf8');
 const main = fs.readFileSync(path.join(__dirname, '../src/main.js'), 'utf8');
 const html = fs.readFileSync(path.join(__dirname, '../src/index.html'), 'utf8');
+const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
 
 test('rounded application frame uses the shared macOS corner-radius tokens', () => {
   assert.match(css, /--radius-window:18px/);
@@ -55,4 +56,12 @@ test('glass phase 2 exposes GPU and accessibility fallbacks without touching the
   assert.match(css, /prefers-reduced-motion/);
   assert.match(css, /glass-gpu-disabled \.glass-surface/);
   assert.doesNotMatch(css, /\.workspace\.glass-surface/);
+});
+
+test('offline translation is optional and excluded from the main installer', () => {
+  assert.doesNotMatch(packageJson.scripts.dist, /bundle\.py/);
+  assert.doesNotMatch(packageJson.scripts.publish, /bundle\.py/);
+  assert.equal(packageJson.extraResources, undefined);
+  assert.ok(packageJson.build.files.includes('!src/portable.py'));
+  assert.match(fs.readFileSync(path.join(__dirname, '../scripts/desktop-check.js'), 'utf8'), /optional\/not installed/);
 });
