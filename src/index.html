@@ -57,6 +57,12 @@
           <small id="clientHint">按号码归属地估算时间</small>
           <label for="clientNote">跟进笔记 <small id="noteStatus">仅本机保存</small></label>
           <textarea id="clientNote" maxlength="3000" disabled placeholder="写下客户需求或下次跟进计划…"></textarea>
+          <section class="customer-activity" aria-label="客户活动">
+            <div class="activity-head"><b>客户活动</b><span id="customerActivityScope">仅显示公开状态</span></div>
+            <div class="activity-status"><i id="customerActivityDot"></i><strong id="customerActivityState">暂未公开</strong></div>
+            <div class="activity-row"><span>最后可见</span><b id="customerLastSeen">—</b></div>
+            <div class="activity-row"><span>最近回复</span><b id="customerLastReply">—</b></div>
+          </section>
         </section>
         <section class="translation-card"><div id="engineError" hidden></div>
           <div class="auto-line"><b>Google 翻译</b><span>西班牙语 → 中文</span></div>
