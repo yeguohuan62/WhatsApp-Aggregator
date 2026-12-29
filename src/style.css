@@ -1455,11 +1455,15 @@ body .shell{width:100%;height:auto;flex:1;min-height:0;margin:0;border-radius:0!
 #proxyFields input:not([type=checkbox]),#proxyFields select{min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--rule);border-radius:7px;background:var(--field);color:var(--ink);padding:8px;font:12px system-ui}
 #proxyFields select option{background:var(--field);color:var(--ink)}
 #proxyFields input:focus,#proxyFields select:focus{outline:1px solid var(--accent)}
-#proxyFields .proxy-switch{display:flex;align-items:center;justify-content:space-between;color:var(--ink)}
-.proxy-switch input{appearance:none;width:32px;height:18px;border-radius:20px;background:var(--rule);padding:2px;cursor:pointer;margin:0;position:relative;border:0}
-.proxy-switch input::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
-.proxy-switch input:checked{background:#168a70}
-.proxy-switch input:checked::after{transform:translateX(14px)}
+#proxyFields .proxy-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--ink);min-height:28px}
+.proxy-switch span{font-size:12px;line-height:1.35}
+.proxy-switch input{appearance:none;flex:0 0 auto;width:40px;height:22px;border:1px solid rgba(148,166,181,.28);border-radius:999px;background:#202d3a;padding:0;cursor:pointer;margin:0;position:relative;box-shadow:inset 0 1px 2px rgba(0,0,0,.22);transition:background .18s ease,border-color .18s ease,box-shadow .18s ease}
+.proxy-switch input::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#dce6ed;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .18s cubic-bezier(.2,.8,.2,1),background .18s ease}
+.proxy-switch input:hover{border-color:rgba(95,214,178,.72)}
+.proxy-switch input:focus-visible{outline:2px solid rgba(95,214,178,.45);outline-offset:3px}
+.proxy-switch input:checked{background:linear-gradient(135deg,#1fbf91,#159a78);border-color:#55d9b1;box-shadow:0 0 0 3px rgba(31,191,145,.12),inset 0 1px 2px rgba(0,0,0,.18)}
+.proxy-switch input:checked::after{transform:translateX(18px);background:#fff}
+.proxy-switch input:disabled{opacity:.45;cursor:not-allowed}
 .proxy-grid,.proxy-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px}
 #proxyCredentials{display:grid;gap:9px}
 #proxyCredentials[hidden]{display:none}
