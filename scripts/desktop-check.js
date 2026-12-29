@@ -102,7 +102,14 @@ const run = async () => {
   assert.equal(profile.number,'+5491112345678');
   assert.equal(profile.crop.width,32);
   const item = await js('('+scan.toString()+')()');
-  const fallback = router.createRouter(text=>local.translateSpanishToChinese({text,userDataPath:app.getPath('userData')}), async()=>({ok:false,status:429}));
+  // The optional offline runtime is not part of the slim installer. Keep the
+  // packaged smoke test deterministic by using a small local stub when the
+  // user has not installed the runtime yet. A real installed runtime is still
+  // exercised whenever it is present.
+  const localTranslate = local.hasBundle()
+    ? text=>local.translateSpanishToChinese({text,userDataPath:app.getPath('userData')})
+    : async()=> '测试翻译';
+  const fallback = router.createRouter(localTranslate, async()=>({ok:false,status:429}));
   const {text:result,provider} = await fallback(item.text);
   assert.equal(provider,'本地');
   assert(await js(local.buildTranslationInsertScript(item.messageId,result,item.text)));
