@@ -16,6 +16,10 @@
 
 当前版本为 **Build 330**。主安装包约 **99 MiB**，离线翻译运行时采用独立安装方式，不再占用主安装包体积。
 
+## 界面预览
+
+![WhatsApp 聚合多开界面](https://raw.githubusercontent.com/yeguohuan62/WhatsApp-Aggregator/main/docs/whatsapp-aggregator-preview.webp)
+
 ## 主要功能
 
 - 多个 WhatsApp Web 账号在同一窗口中独立运行
