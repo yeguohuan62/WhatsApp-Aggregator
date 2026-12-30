@@ -1,53 +1,54 @@
-# WhatsApp 聚合多开
+# 卓子强 WhatsApp 聚合多开
 
-<p align="center">
-  <strong>Windows 桌面端 WhatsApp 多账号聚合管理工具</strong><br>
-  在一个窗口中管理多个独立 WhatsApp Web 账号，支持账号隔离、独立代理、自动翻译与客户资料记录。
-</p>
+<p align="center"><strong>Windows 多账号 WhatsApp 工作台</strong><br>在一个窗口管理多个独立 WhatsApp Web 账号，并集中处理翻译、客户资料、备注和代理配置。</p>
 
-<p align="center">
-  <a href="https://github.com/yeguohuan62/WhatsApp-Aggregator/releases/latest"><img src="https://img.shields.io/github/v/release/yeguohuan62/WhatsApp-Aggregator?label=最新版本&style=for-the-badge" alt="最新版本"></a>
-  <a href="https://github.com/yeguohuan62/WhatsApp-Aggregator/releases/latest"><img src="https://img.shields.io/badge/Windows-立即下载-20c997?style=for-the-badge&logo=windows&logoColor=white" alt="立即下载"></a>
-</p>
+<p align="center"><a href="https://github.com/yeguohuan62/WhatsApp-Aggregator/releases/latest"><strong>下载最新 Windows 版本</strong></a> · <a href="https://github.com/yeguohuan62/WhatsApp-Aggregator/releases">查看全部版本</a></p>
 
-## 最新下载
+## 最新版本
 
-<a href="https://github.com/yeguohuan62/WhatsApp-Aggregator/releases/latest"><strong>下载最新 Windows 安装包 →</strong></a>
+请从 [最新 Releases 页面](https://github.com/yeguohuan62/WhatsApp-Aggregator/releases/latest) 下载通过 Windows 构建测试的最新版本。当前主线版本采用 PyQt6 Windows 桌面架构。
 
-当前版本为 **Build 330**。主安装包约 **99 MiB**，离线翻译运行时采用独立安装方式，不再占用主安装包体积。
+## 产品介绍
+
+卓子强 WhatsApp 聚合多开是一款面向 Windows 的多账号桌面工作台。它把多个 WhatsApp Web 会话放在同一个窗口中，同时保留每个账号独立的登录数据和运行环境。
+
+右侧采用可展开工具栏。点击按钮后可以查看客户资料、自动翻译、跟进备注、客户活动和独立代理设置，收起后不会占用聊天区域。
 
 ## 主要功能
 
-- 多个 WhatsApp Web 账号在同一窗口中独立运行
-- 每个账号使用独立会话和独立 Chromium 分区
-- 每个账号可单独配置 HTTP、HTTPS 或 SOCKS5 代理
-- 深色桌面界面、自定义标题栏和账号快速切换
-- Google 自动翻译，支持历史消息和自己发送的消息
-- 可选离线翻译运行时，用户按需手动安装
-- 联系人号码可从可见联系人面板读取，也支持手动输入解析
-- 客户地区、时区、当地时间和跟进备注
-- 应用锁和账号数据本地保存
+- 多个 WhatsApp Web 账号独立运行
+- 每个账号独立会话数据和 Chromium 存储空间
+- 账号级 HTTP、HTTPS、SOCKS5 代理配置和连接测试
+- 自动翻译和翻译状态展示
+- 联系人资料、电话、地区、时区和当地时间
+- 客户跟进备注自动保存
+- 客户在线活动、待机状态和网络变化记录入口
+- 深色桌面界面和可展开右侧工具栏
+- 应用锁和本地数据保存
+- Windows GitHub Actions 自动测试和打包
 
-## 安装
+## 下载和安装
 
-1. 点击上面的“下载最新 Windows 安装包”。
-2. 运行安装程序并完成安装。
-3. 启动后添加 WhatsApp 账号，使用手机扫码登录。
+1. 打开 [最新 Releases 页面](https://github.com/yeguohuan62/WhatsApp-Aggregator/releases/latest)。
+2. 下载最新的 Windows 压缩包。
+3. 解压后启动主程序。
+4. 添加账号并使用手机扫描二维码登录。
 
-## 离线翻译
+## 翻译功能
 
-离线翻译不是主安装包的必需组件。安装软件后，可在应用内打开翻译设置，手动安装离线翻译运行时和模型。未安装时，软件仍可使用 Google 翻译。
+软件优先使用在线翻译。离线翻译运行时可以独立安装，不会强制增加主程序的基础安装体积。
 
-## 安全与隐私
+## 隐私和安全
 
-- 不使用 `wppconnect` 或 `whatsapp-web.js` 等非官方注入库
-- 不绕过 WhatsApp 的隐私机制读取隐藏联系人数据
-- 账号会话数据保存在本机
-- 联系人号码仅在联系人信息面板可见时读取，或由用户手动输入
+- 不使用 wppconnect 或 whatsapp-web.js 等非官方注入库。
+- 不绕过 WhatsApp 隐私机制读取隐藏联系人数据。
+- 联系人号码只在联系人面板可见时读取，或由用户手动输入。
+- 账号会话数据保存在本机独立目录。
+- 代理配置按账号保存。
 
 ## 项目状态
 
-本项目面向 Windows 桌面使用场景，持续完善界面、翻译、代理和账号管理体验。
+当前项目以 Windows 桌面版本为主，持续完善多账号管理、翻译、客户资料、代理和界面交互。
 
 ## License
 
