@@ -33,9 +33,11 @@ jobs:
         shell: pwsh
         run: |
           Set-Location pyqt6_app
-          pyinstaller --noconfirm --clean pyinstaller.spec
-          pyinstaller --noconfirm --clean account_process.spec
-          Copy-Item dist/ZhuoziqiangAccountProcess.exe dist/ZhuoziqiangWhatsApp/ -Force
+          pyinstaller --noconfirm --clean --distpath dist/main pyinstaller.spec
+          pyinstaller --noconfirm --clean --distpath dist/account account_process.spec
+          New-Item -ItemType Directory -Force dist/ZhuoziqiangWhatsApp | Out-Null
+          Copy-Item dist/account/ZhuoziqiangAccountProcess.exe dist/ZhuoziqiangWhatsApp/ -Force
+          Copy-Item dist/main/ZhuoziqiangWhatsApp.exe dist/ZhuoziqiangWhatsApp/ -Force
       - name: Verify PyQt6 executables
         shell: pwsh
         run: |
