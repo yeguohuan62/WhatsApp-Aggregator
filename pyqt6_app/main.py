@@ -24,9 +24,16 @@ except ImportError:
 DARK_QSS = """
 QMainWindow, QWidget { background:#0f171f; color:#e8f0f2; font-family:'Segoe UI'; }
 QFrame#titleBar { background:#15232d; border-bottom:1px solid #263b47; }
-QFrame#accountRail, QFrame#utilityRail { background:#121d25; border:1px solid #22343f; }
+QFrame#accountRail, QFrame#utilityRail, QFrame#utilityPanel { background:#121d25; border:1px solid #22343f; }
 QPushButton { background:#1c2d38; color:#e8f0f2; border:1px solid #2e4654; border-radius:8px; padding:7px 11px; }
 QPushButton:hover { background:#244150; border-color:#43d9b1; }
+QPushButton:checked { background:#176d69; border-color:#43d9b1; color:#ffffff; }
+QFrame#rightTools { background:transparent; border:0; }
+QFrame#utilityPanel { border-radius:10px; padding:4px; }
+QFrame#utilityRail { border-radius:10px; }
+QFrame#utilityRail QPushButton { padding:2px; font-size:11px; }
+QLabel#clientCard { background:#172832; border:1px solid #2d4654; border-radius:8px; padding:9px; }
+QPushButton:checked { background:#176d69; border-color:#43d9b1; color:#ffffff; }
 QListWidget { background:transparent; border:0; outline:0; }
 QListWidget::item { padding:10px; border-radius:8px; }
 QListWidget::item:selected { background:#1c4b4a; color:#ffffff; }
@@ -68,7 +75,7 @@ class MainWindow(QMainWindow):
         work.setSpacing(10)
         work.addWidget(self._account_rail(), 0)
         work.addWidget(self._chat_area(), 1)
-        work.addWidget(self._utility_rail(), 0)
+        work.addWidget(self._right_tools(), 0)
         outer.addLayout(work, 1)
         self.setCentralWidget(root)
 
@@ -80,6 +87,12 @@ class MainWindow(QMainWindow):
         title = QLabel("卓子强 WhatsApp 聚合器")
         title.setStyleSheet("font-size:14px;font-weight:650;")
         layout.addWidget(title)
+        layout.addSpacing(18)
+        for label in ("◉", "◌", "⌕", "♙", "⚙"):
+            tool = QPushButton(label)
+            tool.setToolTip("工具")
+            tool.setFixedSize(32, 28)
+            layout.addWidget(tool)
         layout.addStretch()
         for label, callback in (("—", self.showMinimized), ("□", self._toggle_maximize), ("×", self.close)):
             button = QPushButton(label)
@@ -240,13 +253,59 @@ class MainWindow(QMainWindow):
         self._set_account_status(row, "正在重启")
         QTimer.singleShot(1200, lambda: self._select_account(row) if row == self.current_account_row else None)
 
-    def _utility_rail(self):
+    def _right_tools(self):
+        container = QFrame(objectName="rightTools")
+        container.setMinimumWidth(54)
+        container.setMaximumWidth(370)
+        layout = QHBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+        panel = self._utility_rail()
+        panel.setFixedWidth(300)
+        panel.hide()
+        self.utility_panel = panel
+        layout.addWidget(panel)
+
         rail = QFrame(objectName="utilityRail")
-        rail.setFixedWidth(300)
+        rail.setFixedWidth(54)
+        rail_layout = QVBoxLayout(rail)
+        rail_layout.setContentsMargins(5, 8, 5, 8)
+        rail_layout.setSpacing(8)
+        tools = [("客户", "客户资料"), ("译", "自动翻译"), ("记", "跟进备注"),
+                 ("代", "独立代理"), ("活", "客户活动")]
+        self.utility_buttons = []
+        for short, title in tools:
+            button = QPushButton(short)
+            button.setToolTip(title)
+            button.setCheckable(True)
+            button.setFixedSize(44, 42)
+            button.clicked.connect(lambda checked, b=button, t=title: self._toggle_tool_panel(b, t))
+            rail_layout.addWidget(button)
+            self.utility_buttons.append(button)
+        rail_layout.addStretch(1)
+        layout.addWidget(rail)
+        return container
+
+    def _toggle_tool_panel(self, button, title):
+        opening = not self.utility_panel.isVisible() or getattr(self, "active_tool_button", None) is not button
+        self.active_tool_button = button if opening else None
+        if opening and hasattr(self, "utility_heading"):
+            self.utility_heading.setText(title)
+        for item in self.utility_buttons:
+            item.setChecked(item is button and opening)
+        self.utility_panel.setVisible(opening)
+        if not opening:
+            self.setMinimumWidth(1100)
+        else:
+            self.setMinimumWidth(1320)
+
+    def _utility_rail(self):
+        rail = QFrame(objectName="utilityPanel")
         layout = QVBoxLayout(rail)
-        layout.addWidget(QLabel("客户资料", objectName="sectionTitle"))
-        self.client_name = QLabel("请选择聊天")
-        self.client_phone = QLabel("电话：暂未读取")
+        self.utility_heading = QLabel("客户资料", objectName="sectionTitle")
+        layout.addWidget(self.utility_heading)
+        self.client_name = QLabel("请选择聊天", objectName="clientCard")
+        self.client_phone = QLabel("电话：暂未读取", objectName="clientCard")
         self.client_region = QLabel("地区：暂未读取")
         self.client_time = QLabel("当地时间：—")
         layout.addWidget(self.client_name)
@@ -259,7 +318,16 @@ class MainWindow(QMainWindow):
         self.note_widget = note
         note.textChanged.connect(self._save_current_note)
         layout.addWidget(note, 1)
-        layout.addWidget(QLabel("客户活动：暂未公开"))
+        translation_title = QLabel("自动翻译", objectName="sectionTitle")
+        layout.addWidget(translation_title)
+        translation_status = QLabel("Google 翻译 · 自动显示\n等待聊天消息…", objectName="clientCard")
+        translation_status.setWordWrap(True)
+        layout.addWidget(translation_status)
+        activity_title = QLabel("客户活动", objectName="sectionTitle")
+        layout.addWidget(activity_title)
+        activity = QLabel("在线状态：暂未公开\n待机状态：暂未读取\n网络变化：等待数据", objectName="clientCard")
+        activity.setWordWrap(True)
+        layout.addWidget(activity)
         proxy_button = QPushButton("独立代理设置")
         proxy_button.clicked.connect(self._edit_proxy)
         layout.addWidget(proxy_button)
