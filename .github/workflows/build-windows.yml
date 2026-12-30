@@ -10,127 +10,12 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: windows-security-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  build:
-    runs-on: windows-latest
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Regenerate lockfile with patched tar override
-        run: npm install --package-lock-only --ignore-scripts --omit=peer
-
-      - name: Install locked dependencies
-        run: npm ci --omit=peer
-
-      - name: Check JavaScript syntax
-        run: npm run check
-
-      - name: Audit application and build dependencies (exclude unused optional peers)
-        # electron-builder's Squirrel Windows helper is an optional peer; this project builds NSIS only.
-        # Its legacy temp/rimraf/glob chain is not used by the NSIS target.
-        run: npm run audit
-
-      - name: Run security unit tests
-        run: npm test
-
-      - name: Build Windows installer
-        run: npm run dist
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-
-      - name: Generate and verify SHA256 checksums
-        shell: pwsh
-        run: |
-          $files = Get-ChildItem -Path dist -Filter *.exe
-          if (-not $files -or $files.Count -eq 0) { throw "No EXE installer was produced." }
-          foreach ($file in $files) {
-            if ($file.Length -lt 1MB) { throw "Installer is unexpectedly small: $($file.Name)" }
-            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
-            $checksumPath = "$($file.FullName).sha256"
-            "$hash  $($file.Name)" | Out-File -FilePath $checksumPath -Encoding ascii
-            $recorded = (Get-Content $checksumPath -Raw).Trim().Split(' ')[0]
-            $verified = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
-            if ($recorded -ne $verified) { throw "SHA256 verification failed: $($file.Name)" }
-          }
-
-      - name: Scan Windows installer with Microsoft Defender
-        shell: pwsh
-        run: |
-          $scanCommand = Get-Command Start-MpScan -ErrorAction SilentlyContinue
-          if (-not $scanCommand) { throw 'Microsoft Defender scan cmdlets are unavailable on this runner.' }
-          # Signature updates can fail transiently on hosted Windows runners (RPC service hiccups).
-          # Retry updates, but still run Defender with the signatures already installed on the runner.
-          $signatureUpdated = $false
-          for ($attempt = 1; $attempt -le 3; $attempt++) {
-            try {
-              Update-MpSignature -ErrorAction Stop
-              $signatureUpdated = $true
-              break
-            } catch {
-              Write-Warning "Defender signature update attempt $attempt failed: $($_.Exception.Message)"
-              if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
-            }
-          }
-          if (-not $signatureUpdated) {
-            Write-Warning 'Could not refresh Defender signatures; continuing scan with the runner existing signatures.'
-          }
-          $scanStart = Get-Date
-          $files = Get-ChildItem -Path dist -Filter *.exe
-          foreach ($file in $files) {
-            Write-Host "Scanning $($file.Name) with Microsoft Defender..."
-            $scanSucceeded = $false
-            for ($attempt = 1; $attempt -le 3; $attempt++) {
-              try {
-                Start-MpScan -ScanType CustomScan -ScanPath $file.FullName -ErrorAction Stop
-                $scanSucceeded = $true
-                break
-              } catch {
-                Write-Warning "Defender scan attempt $attempt failed: $($_.Exception.Message)"
-                if ($attempt -lt 3) { Start-Sleep -Seconds (5 * $attempt) }
-              }
-            }
-            if (-not $scanSucceeded) { throw "Microsoft Defender could not scan $($file.Name) after 3 attempts." }
-          }
-          $detections = Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object {
-            $_.InitialDetectionTime -ge $scanStart -and ($_.Resources -join ';') -match 'dist|WhatsApp-Aggregator'
-          }
-          if ($detections) {
-            $detections | Format-List * | Out-String | Write-Host
-            throw 'Microsoft Defender reported a threat in the generated installer.'
-          }
-          Write-Host 'Microsoft Defender scan completed with no matching detections.'
-
-      - name: Publish private GitHub prerelease
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: build-${{ github.run_number }}
-        run: |
-          $files = @(Get-ChildItem -Path dist -File | Where-Object { $_.Extension -eq '.exe' -or $_.Name.EndsWith('.sha256') })
-          if ($files.Count -lt 2) { throw 'Installer and SHA256 checksum are required.' }
-          gh release create $env:RELEASE_TAG @($files.FullName) --repo $env:GH_REPO --title "Windows build $env:GITHUB_RUN_NUMBER" --notes "Automated Windows installer. SHA256 checksum included. Source commit: $env:GITHUB_SHA" --prerelease
-
   pyqt6:
     runs-on: windows-latest
     steps:
-      - name: Checkout PyQt6 source
-        uses: actions/checkout@v4
-      - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Install PyQt6 dependencies
@@ -150,7 +35,7 @@ jobs:
           Set-Location pyqt6_app
           pyinstaller --noconfirm --clean pyinstaller.spec
           pyinstaller --noconfirm --clean account_process.spec
-          Copy-Item dist/ZhuoziqiangAccountProcess/ZhuoziqiangAccountProcess.exe dist/ZhuoziqiangWhatsApp/ -Force
+          Copy-Item dist/ZhuoziqiangAccountProcess.exe dist/ZhuoziqiangWhatsApp/ -Force
       - name: Verify PyQt6 executables
         shell: pwsh
         run: |
@@ -159,8 +44,15 @@ jobs:
       - name: Package PyQt6 build
         shell: pwsh
         run: Compress-Archive -Path pyqt6_app/dist/ZhuoziqiangWhatsApp/* -DestinationPath "ZhuoziqiangWhatsApp-PyQt6-$env:GITHUB_RUN_NUMBER.zip" -CompressionLevel Optimal
-      - name: Upload PyQt6 artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: ZhuoziqiangWhatsApp-PyQt6-${{ github.run_number }}
           path: ZhuoziqiangWhatsApp-PyQt6-${{ github.run_number }}.zip
+      - name: Publish PyQt6 prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: pyqt6-build-${{ github.run_number }}
+        run: |
+          gh release create $env:RELEASE_TAG "ZhuoziqiangWhatsApp-PyQt6-$env:GITHUB_RUN_NUMBER.zip" --repo $env:GH_REPO --title "PyQt6 Windows build $env:GITHUB_RUN_NUMBER" --notes "PyQt6 package. Smoke tests and packaging completed on GitHub Actions. Source commit: $env:GITHUB_SHA" --prerelease
