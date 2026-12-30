@@ -46,10 +46,6 @@ jobs:
       - name: Package PyQt6 build
         shell: pwsh
         run: Compress-Archive -Path pyqt6_app/dist/ZhuoziqiangWhatsApp/* -DestinationPath "ZhuoziqiangWhatsApp-PyQt6-$env:GITHUB_RUN_NUMBER.zip" -CompressionLevel Optimal
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ZhuoziqiangWhatsApp-PyQt6-${{ github.run_number }}
-          path: ZhuoziqiangWhatsApp-PyQt6-${{ github.run_number }}.zip
       - name: Publish PyQt6 prerelease
         shell: pwsh
         env:
