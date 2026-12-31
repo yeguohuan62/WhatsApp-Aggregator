@@ -107,8 +107,6 @@ QPushButton#toolButton:hover, QPushButton#toolButton:checked { background:#1c4c3
 QToolTip { background:#202a36; color:#f5f7fa; border:1px solid #3a4858; padding:5px; }
 """
 
-class MainWindow"""
-
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
