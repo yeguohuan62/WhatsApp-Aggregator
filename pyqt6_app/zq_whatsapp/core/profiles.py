@@ -24,8 +24,16 @@ class AccountProfileManager:
         if QWebEngineProfile is None:
             raise RuntimeError("PyQt6-WebEngine 未安装")
         if account.account_id not in self._profiles:
-            profile = QWebEngineProfile(account.storage_name)
-            profile.setPersistentStoragePath(str(self.root / account.storage_name / "storage"))
-            profile.setCachePath(str(self.root / account.storage_name / "cache"))
+            account_root = self.root / account.storage_name
+            storage_path = account_root / "storage"
+            cache_path = account_root / "cache"
+            storage_path.mkdir(parents=True, exist_ok=True)
+            cache_path.mkdir(parents=True, exist_ok=True)
+            # 使用默认构造函数，避免 QtWebEngine 在 Windows 上把账号名当作
+            # Chromium Profile 名称解析时触发 [Errno 22] Invalid argument。
+            # 持久化目录仍按账号隔离，因此不会合并会话数据。
+            profile = QWebEngineProfile()
+            profile.setPersistentStoragePath(str(storage_path))
+            profile.setCachePath(str(cache_path))
             self._profiles[account.account_id] = profile
         return self._profiles[account.account_id]
