@@ -74,44 +74,47 @@ class WhatsAppPage(QWebEnginePage if QWebEnginePage else object):
         super().javaScriptConsoleMessage(level, message, line, source)
 
 DARK_QSS = """
-QMainWindow, QWidget { background:#09131b; color:#e7f0f3; font-family:'Segoe UI'; }
-QFrame#titleBar { background:#08131b; border-bottom:1px solid #203b49; }
-QFrame#accountRail { background:#0e1d27; border:1px solid #1c3542; border-radius:14px; }
-QFrame#utilityRail, QFrame#utilityPanel { background:#0d1b24; border:1px solid #1c3542; border-radius:14px; }
-QPushButton { background:#142b37; color:#e7f0f3; border:1px solid #284754; border-radius:9px; padding:8px 12px; }
-QPushButton:hover { background:#1d4550; border-color:#4ee0ba; }
-QPushButton:checked { background:#157a70; border-color:#63e8c5; color:#fff; }
+QMainWindow, QWidget { background:#11151b; color:#e8edf2; font-family:'Segoe UI'; font-size:13px; }
+QFrame#titleBar { background:#10151c; border-bottom:1px solid #252d38; }
+QFrame#accountRail { background:#171d26; border:1px solid #28313d; border-radius:14px; }
+QFrame#utilityRail, QFrame#utilityPanel { background:#171d26; border:1px solid #28313d; border-radius:14px; }
+QPushButton { background:#222b37; color:#e8edf2; border:1px solid #344151; border-radius:9px; padding:8px 12px; }
+QPushButton:hover { background:#2b3948; border-color:#3cae86; }
+QPushButton:checked { background:#176b51; border-color:#35bd8a; color:#fff; }
 QFrame#rightTools { background:transparent; border:0; }
 QFrame#utilityPanel { padding:4px; }
-QFrame#utilityRail QPushButton { padding:2px; font-size:11px; }
-QLabel#brand { font-size:17px; font-weight:700; color:#ffffff; }
-QLabel#subtitle { color:#7fa4b1; font-size:11px; }
-QLabel#clientCard { background:#122b35; border:1px solid #235363; border-radius:10px; padding:10px; }
-QLabel#welcomeTitle { font-size:26px; font-weight:700; color:#effffc; }
-QLabel#welcomeText { color:#91b1bb; font-size:14px; }
-QFrame#welcomeCard { background:#102630; border:1px solid #285767; border-radius:18px; }
-QLabel#statNumber { color:#5fe0b9; font-size:22px; font-weight:700; }
-QLabel#statLabel { color:#83a8b3; font-size:11px; }
+QFrame#utilityRail QPushButton { padding:2px; font-size:15px; }
+QLabel#brand { font-size:17px; font-weight:700; color:#f5f7fa; }
+QLabel#subtitle { color:#8d9aaa; font-size:11px; }
+QLabel#clientCard { background:#202a36; border:1px solid #303d4d; border-radius:10px; padding:10px; }
+QLabel#welcomeTitle { font-size:26px; font-weight:700; color:#f5f7fa; }
+QLabel#welcomeText { color:#9caaba; font-size:14px; }
+QFrame#welcomeCard { background:#1a232e; border:1px solid #303d4d; border-radius:18px; }
+QLabel#statNumber { color:#35bd8a; font-size:22px; font-weight:700; }
+QLabel#statLabel { color:#9caaba; font-size:11px; }
 QListWidget { background:transparent; border:0; outline:0; }
-QListWidget::item { padding:12px 10px; border-radius:9px; margin:2px 0; }
-QListWidget::item:selected { background:#175047; color:#ffffff; }
-QLineEdit, QPlainTextEdit { background:#102630; border:1px solid #274855; border-radius:9px; padding:9px; color:#e7f0f3; }
-QLineEdit:focus, QPlainTextEdit:focus { border-color:#4ee0ba; }
-QLabel#sectionTitle { color:#78a4b0; font-size:11px; font-weight:700; letter-spacing:1px; }
-QLabel#railTitle { color:#f2ffff; font-size:13px; font-weight:700; }
-QLabel#railHint { color:#6f919c; font-size:10px; }
-QPushButton#primaryAction { background:#1ed39a; color:#05251d; border:0; font-weight:700; padding:10px; }
-QPushButton#primaryAction:hover { background:#61efc1; }
-QPushButton#toolButton { background:#111f2a; border:1px solid #1d3a48; border-radius:12px; color:#c5e0e5; }
-QPushButton#toolButton:hover, QPushButton#toolButton:checked { background:#174b4a; border-color:#4ee0ba; color:white; }
+QListWidget::item { padding:9px 3px; border-radius:10px; margin:3px 0; min-height:38px; text-align:center; }
+QListWidget::item:selected { background:#263b3a; color:#ffffff; border-left:3px solid #35bd8a; }
+QLineEdit, QPlainTextEdit { background:#202a36; border:1px solid #303d4d; border-radius:9px; padding:9px; color:#e8edf2; selection-background-color:#176b51; }
+QLineEdit:focus, QPlainTextEdit:focus { border-color:#35bd8a; }
+QLabel#sectionTitle { color:#9caaba; font-size:11px; font-weight:700; letter-spacing:1px; }
+QLabel#railTitle { color:#f5f7fa; font-size:12px; font-weight:700; }
+QLabel#railHint { color:#8190a1; font-size:10px; }
+QPushButton#primaryAction { background:#20a875; color:#ffffff; border:0; font-weight:700; padding:10px; }
+QPushButton#primaryAction:hover { background:#2bc58b; }
+QPushButton#toolButton { background:#1b2530; border:1px solid #2d3a48; border-radius:12px; color:#c9d4df; }
+QPushButton#toolButton:hover, QPushButton#toolButton:checked { background:#1c4c3e; border-color:#35bd8a; color:white; }
+QToolTip { background:#202a36; color:#f5f7fa; border:1px solid #3a4858; padding:5px; }
 """
+
+class MainWindow"""
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("卓子强 WhatsApp 聚合器")
-        self.resize(1440, 900)
-        self.setMinimumSize(1100, 680)
+        self.resize(1600, 960)
+        self.setMinimumSize(1180, 720)
         self.setStyleSheet(DARK_QSS)
         data_root = Path.home() / ".zhuoziqiang-whatsapp"
         self.database = AccountDatabase(data_root / "accounts.sqlite3")
@@ -138,8 +141,8 @@ class MainWindow(QMainWindow):
         outer.addWidget(self._title_bar())
 
         work = QHBoxLayout()
-        work.setContentsMargins(10, 10, 10, 10)
-        work.setSpacing(10)
+        work.setContentsMargins(8, 8, 8, 8)
+        work.setSpacing(8)
         work.addWidget(self._account_rail(), 0)
         work.addWidget(self._chat_area(), 1)
         work.addWidget(self._right_tools(), 0)
@@ -148,22 +151,24 @@ class MainWindow(QMainWindow):
 
     def _title_bar(self):
         bar = QFrame(objectName="titleBar")
-        bar.setFixedHeight(42)
+        bar.setFixedHeight(48)
         layout = QHBoxLayout(bar)
-        layout.setContentsMargins(14, 0, 8, 0)
-        title = QLabel("卓子强 WhatsApp 聚合器", objectName="brand")
+        layout.setContentsMargins(18, 0, 16, 0)
+        layout.setSpacing(10)
+        title = QLabel("WhatsApp Aggregator")
+        title.setObjectName("brand")
         layout.addWidget(title)
-        subtitle = QLabel("多账号工作台", objectName="subtitle")
+        version = QLabel("V6.0")
+        version.setStyleSheet("color:#35bd8a;font-size:11px;font-weight:700;")
+        layout.addWidget(version)
+        layout.addSpacing(14)
+        subtitle = QLabel("多账号工作台  ·  独立会话")
+        subtitle.setObjectName("subtitle")
         layout.addWidget(subtitle)
-        layout.addSpacing(18)
-        for label in ("工作台", "客户", "翻译", "代理", "设置"):
-            tool = QPushButton(label)
-            tool.setToolTip("工具")
-            tool.setFixedHeight(28)
-            layout.addWidget(tool)
         layout.addStretch()
-        # 使用 Windows 原生标题栏的最小化、最大化和关闭按钮。
-        # 内容区不再重复绘制一组窗口控制按钮。
+        status = QLabel("●  本地数据保护")
+        status.setStyleSheet("color:#7eaa98;font-size:11px;")
+        layout.addWidget(status)
         return bar
 
     def _toggle_maximize(self):
@@ -171,26 +176,50 @@ class MainWindow(QMainWindow):
 
     def _account_rail(self):
         rail = QFrame(objectName="accountRail")
-        rail.setFixedWidth(220)
+        rail.setFixedWidth(82)
         layout = QVBoxLayout(rail)
-        layout.addWidget(QLabel("账号工作区", objectName="railTitle"))
-        layout.addWidget(QLabel("独立会话 · 本地保存", objectName="railHint"))
-        add = QPushButton("＋  添加 WhatsApp 账号", objectName="primaryAction")
+        layout.setContentsMargins(7, 12, 7, 12)
+        layout.setSpacing(8)
+
+        brand = QLabel("ZQ")
+        brand.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        brand.setFixedHeight(38)
+        brand.setStyleSheet("background:#203a34;color:#54d5a2;border-radius:12px;font-size:14px;font-weight:800;")
+        brand.setToolTip("卓子强 WhatsApp Aggregator")
+        layout.addWidget(brand)
+
+        add = QPushButton("+")
+        add.setFixedSize(48, 42)
+        add.setToolTip("添加 WhatsApp 账号")
+        add.setObjectName("primaryAction")
         add.clicked.connect(self._add_account)
-        layout.addWidget(add)
+        layout.addWidget(add, alignment=Qt.AlignmentFlag.AlignHCenter)
+
         accounts = QListWidget()
-        for account in self.accounts:
-            item = QListWidgetItem(f"{account.display_name}  · 未登录", accounts)
+        accounts.setSpacing(2)
+        accounts.setToolTip("账号切换")
+        for index, account in enumerate(self.accounts, start=1):
+            short = account.display_name.strip()[:2] or f"A{index}"
+            item = QListWidgetItem(short)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            item.setToolTip(f"{account.display_name} · 未登录")
             item.setData(Qt.ItemDataRole.UserRole, account.account_id)
+            accounts.addItem(item)
         accounts.currentRowChanged.connect(self._select_account)
         self.account_list = accounts
         layout.addWidget(accounts, 1)
-        remove = QPushButton("删除当前账号")
+
+        remove = QPushButton("−")
+        remove.setFixedSize(48, 40)
+        remove.setToolTip("删除当前账号")
         remove.clicked.connect(self._remove_account)
-        layout.addWidget(remove)
-        settings = QPushButton("⚙  工作台设置")
+        layout.addWidget(remove, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        settings = QPushButton("⚙")
         settings.setObjectName("toolButton")
-        layout.addWidget(settings)
+        settings.setFixedSize(48, 40)
+        settings.setToolTip("工作台设置")
+        layout.addWidget(settings, alignment=Qt.AlignmentFlag.AlignHCenter)
         return rail
 
     def _add_account(self):
@@ -206,7 +235,11 @@ class MainWindow(QMainWindow):
         storage_name = account_id
         self.database.save_account(account_id, name, storage_name)
         self.accounts.append(AccountProfile(account_id, name, storage_name))
-        self.account_list.addItem(f"{name}  · 未登录")
+        item = QListWidgetItem(name.strip()[:2] or "WA")
+        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        item.setToolTip(f"{name} · 未登录")
+        item.setData(Qt.ItemDataRole.UserRole, account_id)
+        self.account_list.addItem(item)
 
     def _remove_account(self):
         row = self.account_list.currentRow()
@@ -364,7 +397,8 @@ class MainWindow(QMainWindow):
             return
         item = self.account_list.item(row)
         account = self.accounts[row]
-        item.setText(f"{account.display_name}  · {status}")
+        item.setText((account.display_name.strip()[:2] or "WA"))
+        item.setToolTip(f"{account.display_name} · {status}")
 
     def _process_output(self, row, process):
         message = bytes(process.readAllStandardOutput()).decode(errors="replace")
@@ -437,13 +471,13 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
         panel = self._utility_rail()
-        panel.setFixedWidth(300)
+        panel.setFixedWidth(320)
         panel.hide()
         self.utility_panel = panel
         layout.addWidget(panel)
 
         rail = QFrame(objectName="utilityRail")
-        rail.setFixedWidth(54)
+        rail.setFixedWidth(52)
         rail_layout = QVBoxLayout(rail)
         rail_layout.setContentsMargins(5, 8, 5, 8)
         rail_layout.setSpacing(8)
@@ -472,9 +506,9 @@ class MainWindow(QMainWindow):
             item.setChecked(item is button and opening)
         self.utility_panel.setVisible(opening)
         if not opening:
-            self.setMinimumWidth(1100)
+            self.setMinimumWidth(1180)
         else:
-            self.setMinimumWidth(1320)
+            self.setMinimumWidth(1500)
 
     def _utility_rail(self):
         rail = QFrame(objectName="utilityPanel")
