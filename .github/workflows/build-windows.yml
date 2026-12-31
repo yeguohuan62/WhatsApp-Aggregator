@@ -1,4 +1,4 @@
-name: Build and Package PyQt6 Windows Installer
+name: Build Electron Windows Installer
 
 on:
   workflow_dispatch:
@@ -8,52 +8,56 @@ on:
       - 'feature/**'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  pyqt6:
+  build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          python-version: '3.11'
+          node-version: 22
+          cache: npm
+
       - name: Install dependencies
+        run: npm ci --omit=peer
+
+      - name: Check JavaScript syntax and tests
+        run: |
+          npm run check
+          npm test
+
+      - name: Audit dependencies
+        run: npm run audit
+
+      - name: Build Electron installer
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Generate and verify SHA256 checksums
         shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r pyqt6_app/requirements.txt pyinstaller
-      - name: Run checks
-        shell: pwsh
-        run: |
-          python -m compileall -q pyqt6_app
-          python pyqt6_app/build_check.py
-          python pyqt6_app/windows_smoke_test.py
-      - name: Install Inno Setup
-        shell: pwsh
-        run: choco install innosetup --no-progress -y
-      - name: Build application
-        shell: pwsh
-        run: |
-          Set-Location pyqt6_app
-          ./build_windows.ps1
-      - name: Build installer
-        shell: pwsh
-        run: |
-          Set-Location pyqt6_app
-          ./package_windows.ps1
-      - name: Upload installer artifact
+          $files = Get-ChildItem -Path dist -Filter *.exe
+          if (-not $files -or $files.Count -eq 0) { throw "No Electron EXE installer was produced." }
+          foreach ($file in $files) {
+            if ($file.Length -lt 1MB) { throw "Installer is unexpectedly small: $($file.Name)" }
+            $hash = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
+            "$hash  $($file.Name)" | Out-File -FilePath "$($file.FullName).sha256" -Encoding ascii
+            $verified = (Get-FileHash -Path $file.FullName -Algorithm SHA256).Hash
+            if ($hash -ne $verified) { throw "SHA256 verification failed: $($file.Name)" }
+          }
+
+      - name: Upload Electron installer and checksum
         uses: actions/upload-artifact@v4
         with:
-          name: Zhuoziqiang-WhatsApp-Installer-${{ github.run_number }}
-          path: pyqt6_app/installer/*.exe
+          name: WhatsApp-Aggregator-Electron-Windows-${{ github.run_number }}
+          path: |
+            dist/*.exe
+            dist/*.sha256
           if-no-files-found: error
-      - name: Publish release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: pyqt6-installer-${{ github.run_number }}
-        run: |
-          $installer = Get-ChildItem pyqt6_app/installer/*.exe | Select-Object -First 1
-          gh release create $env:RELEASE_TAG $installer.FullName --repo $env:GH_REPO --title "卓子强 WhatsApp Windows 安装包 $env:GITHUB_RUN_NUMBER" --notes "全新 PyQt6 工作台 UI，Windows 安装程序。构建提交：$env:GITHUB_SHA" --prerelease
+          retention-days: 7
