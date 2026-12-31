@@ -1,6 +1,7 @@
 """卓子强 WhatsApp 聚合器 PyQt6 迁移版入口。"""
 from __future__ import annotations
 import sys, json
+import shutil
 from pathlib import Path
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtNetwork import QNetworkProxy
@@ -112,6 +113,7 @@ class MainWindow(QMainWindow):
         self.current_account_row = -1
         self.active_contact_id = ""
         self.loading_note = False
+        self.activity_log = []
         self._build_ui()
 
     def _build_ui(self):
@@ -183,7 +185,11 @@ class MainWindow(QMainWindow):
         name = name.strip()
         if not ok or not name:
             return
-        account_id = f"account-{len(self.accounts) + 1}"
+        index = 1
+        existing_ids = {account.account_id for account in self.accounts}
+        while f"account-{index}" in existing_ids:
+            index += 1
+        account_id = f"account-{index}"
         storage_name = account_id
         self.database.save_account(account_id, name, storage_name)
         self.accounts.append(AccountProfile(account_id, name, storage_name))
@@ -198,6 +204,7 @@ class MainWindow(QMainWindow):
         if answer != QMessageBox.StandardButton.Yes:
             return
         self.database.delete_account(account.account_id)
+        shutil.rmtree(self.profile_manager.root / account.storage_name, ignore_errors=True)
         self.accounts.pop(row)
         self.account_list.takeItem(row)
 
@@ -219,10 +226,33 @@ class MainWindow(QMainWindow):
             self.web_view.loadFinished.connect(lambda ok: self._set_account_status(self.current_account_row, "已打开" if ok else "连接失败"))
             self.web_view.setHtml("<body style='background:#0b171f;color:#b8c8d0;font:16px Segoe UI'><div style='padding:48px'><h1 style='color:#effffc'>准备开始工作</h1><p>从左侧选择一个账号，加载独立 WhatsApp Web 会话。</p><p style='color:#6f9aa6'>账号数据、备注和代理配置会按账号分别保存。</p></div></body>")
             layout.addWidget(self.web_view, 1)
+        composer_row = QHBoxLayout()
         composer = QLineEdit()
         composer.setPlaceholderText("输入消息，或等待 WhatsApp Web 加载…")
-        layout.addWidget(composer)
+        self.composer = composer
+        send = QPushButton("发送")
+        send.clicked.connect(self._send_message)
+        composer.returnPressed.connect(self._send_message)
+        composer_row.addWidget(composer, 1)
+        composer_row.addWidget(send)
+        layout.addLayout(composer_row)
         return frame
+
+    def _send_message(self):
+        text = self.composer.text().strip()
+        if not text or self.web_view is None or self.web_view.page() is None:
+            return
+        script = """(text) => {
+          const box = document.querySelector('#main footer [contenteditable=\"true\"], #main [contenteditable=\"true\"]');
+          if (!box) return false;
+          box.focus();
+          document.execCommand('insertText', false, text);
+          box.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'insertText', data:text}));
+          box.dispatchEvent(new KeyboardEvent('keydown', {key:'Enter', code:'Enter', bubbles:true}));
+          return true;
+        }"""
+        self.web_view.page().runJavaScript(script, text)
+        self.composer.clear()
 
     def _select_account(self, row: int):
         if self.web_view is None or row < 0 or row >= len(self.accounts):
