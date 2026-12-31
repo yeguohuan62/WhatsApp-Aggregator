@@ -75,7 +75,7 @@ class WhatsAppPage(QWebEnginePage if QWebEnginePage else object):
 
 DARK_QSS = """
 QMainWindow, QWidget { background:#09131b; color:#e7f0f3; font-family:'Segoe UI'; }
-QFrame#titleBar { background:#0d202b; border-bottom:1px solid #1e3a48; }
+QFrame#titleBar { background:#08131b; border-bottom:1px solid #203b49; }
 QFrame#accountRail { background:#0e1d27; border:1px solid #1c3542; border-radius:14px; }
 QFrame#utilityRail, QFrame#utilityPanel { background:#0d1b24; border:1px solid #1c3542; border-radius:14px; }
 QPushButton { background:#142b37; color:#e7f0f3; border:1px solid #284754; border-radius:9px; padding:8px 12px; }
@@ -84,11 +84,14 @@ QPushButton:checked { background:#157a70; border-color:#63e8c5; color:#fff; }
 QFrame#rightTools { background:transparent; border:0; }
 QFrame#utilityPanel { padding:4px; }
 QFrame#utilityRail QPushButton { padding:2px; font-size:11px; }
-QLabel#brand { font-size:16px; font-weight:700; color:#ffffff; }
+QLabel#brand { font-size:17px; font-weight:700; color:#ffffff; }
 QLabel#subtitle { color:#7fa4b1; font-size:11px; }
 QLabel#clientCard { background:#122b35; border:1px solid #235363; border-radius:10px; padding:10px; }
 QLabel#welcomeTitle { font-size:26px; font-weight:700; color:#effffc; }
 QLabel#welcomeText { color:#91b1bb; font-size:14px; }
+QFrame#welcomeCard { background:#102630; border:1px solid #285767; border-radius:18px; }
+QLabel#statNumber { color:#5fe0b9; font-size:22px; font-weight:700; }
+QLabel#statLabel { color:#83a8b3; font-size:11px; }
 QListWidget { background:transparent; border:0; outline:0; }
 QListWidget::item { padding:12px 10px; border-radius:9px; margin:2px 0; }
 QListWidget::item:selected { background:#175047; color:#ffffff; }
@@ -147,10 +150,10 @@ class MainWindow(QMainWindow):
         subtitle = QLabel("多账号工作台", objectName="subtitle")
         layout.addWidget(subtitle)
         layout.addSpacing(18)
-        for label in ("◉", "◌", "⌕", "♙", "⚙"):
+        for label in ("工作台", "客户", "翻译", "代理", "设置"):
             tool = QPushButton(label)
             tool.setToolTip("工具")
-            tool.setFixedSize(32, 28)
+            tool.setFixedHeight(28)
             layout.addWidget(tool)
         layout.addStretch()
         for label, callback in (("—", self.showMinimized), ("□", self._toggle_maximize), ("×", self.close)):
@@ -229,7 +232,7 @@ class MainWindow(QMainWindow):
             self.web_view = QWebEngineView()
             self.web_view.loadStarted.connect(lambda: self._set_account_status(self.current_account_row, "加载中"))
             self.web_view.loadFinished.connect(lambda ok: self._network_activity(ok))
-            self.web_view.setHtml("<body style='background:#0b171f;color:#b8c8d0;font:16px Segoe UI'><div style='padding:48px'><h1 style='color:#effffc'>准备开始工作</h1><p>从左侧选择一个账号，加载独立 WhatsApp Web 会话。</p><p style='color:#6f9aa6'>账号数据、备注和代理配置会按账号分别保存。</p></div></body>")
+            self.web_view.setHtml("<body style='background:#0b171f;color:#b8c8d0;font:16px Segoe UI'><div style='padding:54px;max-width:760px'><div style='color:#5fe0b9;font-size:12px;letter-spacing:2px'>ZHUOZIQIANG WORKSPACE</div><h1 style='color:#effffc;font-size:34px;margin:14px 0'>你的 WhatsApp 工作台</h1><p style='font-size:17px'>集中管理账号、客户资料、翻译和跟进记录。</p><div style='display:flex;gap:14px;margin-top:34px'><div style='background:#102630;border:1px solid #285767;border-radius:14px;padding:18px;width:190px'><b style='color:#5fe0b9;font-size:24px'>01</b><br><span>选择账号</span><br><small>打开独立会话</small></div><div style='background:#102630;border:1px solid #285767;border-radius:14px;padding:18px;width:190px'><b style='color:#5fe0b9;font-size:24px'>02</b><br><span>连接 WhatsApp</span><br><small>每个账号独立运行</small></div><div style='background:#102630;border:1px solid #285767;border-radius:14px;padding:18px;width:190px'><b style='color:#5fe0b9;font-size:24px'>03</b><br><span>开始工作</span><br><small>翻译和客户记录同步</small></div></div></div></body>")
             layout.addWidget(self.web_view, 1)
         composer_row = QHBoxLayout()
         composer = QLineEdit()
