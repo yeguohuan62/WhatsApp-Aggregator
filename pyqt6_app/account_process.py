@@ -9,7 +9,13 @@ def main() -> int:
     from PyQt6.QtWebEngineCore import QWebEngineProfile, QWebEnginePage
     from PyQt6.QtWebEngineWidgets import QWebEngineView
     app=QApplication(sys.argv); print(f'ACCOUNT_READY {args.account_id}',flush=True)
-    profile=QWebEngineProfile(args.account_id); profile.setPersistentStoragePath(os.path.join(args.storage,'storage')); profile.setCachePath(os.path.join(args.storage,'cache'))
+    storage_path = os.path.abspath(os.path.join(args.storage, 'storage'))
+    cache_path = os.path.abspath(os.path.join(args.storage, 'cache'))
+    os.makedirs(storage_path, exist_ok=True)
+    os.makedirs(cache_path, exist_ok=True)
+    # 不把 account_id 作为 Chromium Profile 名称传入。Windows 下某些
+    # QtWebEngine 版本会因此报 [Errno 22] Invalid argument。
+    profile=QWebEngineProfile(); profile.setPersistentStoragePath(storage_path); profile.setCachePath(cache_path)
     class WhatsAppPage(QWebEnginePage):
         def javaScriptConsoleMessage(self,level,message,line,source):
             if message.startswith('ZQ_EVENT '): print(message,flush=True)
