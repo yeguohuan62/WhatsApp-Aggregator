@@ -50,11 +50,15 @@ WEB_OBSERVER = r'''(() => {
     const drawer = [...document.querySelectorAll('[data-testid*=contact-info],[data-testid*=drawer],[role=dialog]')].find(x => x.offsetParent !== null);
     const phone = (drawer?.innerText || '').match(/\+?[0-9][0-9\s().-]{7,}/)?.[0]?.trim() || '';
     if (phone) emit('contact', {name, phone});
+    const headerText = header?.innerText || '';
+    const online = /online|en línea|en linea|online ahora/i.test(headerText);
+    emit('activity', {name, online, headerText: headerText.slice(0, 300)});
     document.querySelectorAll('#main .message-in,#main .message-out').forEach((node, index) => {
       const text = node.querySelector('.selectable-text')?.innerText?.trim();
       if (!text || node.dataset.zqSent) return;
       node.dataset.zqSent = '1';
       emit('message', {name, text, incoming: node.classList.contains('message-in'), key: node.getAttribute('data-id') || String(index)});
+      emit('activity', {name, online: false, message: true});
       if (!/^[\u4e00-\u9fa5\s\d\p{P}]+$/u.test(text)) translate(node, text);
     });
   };
@@ -302,6 +306,17 @@ class MainWindow(QMainWindow):
             if not contact:
                 self.contact_store.save(account.account_id, contact_id, contact_id, note="")
             self._set_account_status(row, "有新消息")
+            self.contact_store.record_activity(account.account_id, contact_id, "message", "消息活动")
+        elif event.get("type") == "activity":
+            online = bool(event.get("online"))
+            kind = "online" if online else ("message" if event.get("message") else "presence")
+            detail = "在线" if online else ("消息活动" if event.get("message") else "状态文本已更新")
+            self.contact_store.record_activity(account.account_id, contact_id, kind, detail)
+            if getattr(self, "activity_widget", None) is not None:
+                recent = self.contact_store.recent_activity(account.account_id, contact_id, 4)
+                lines = [f"在线状态：{'在线' if online else '未公开'}", "待机状态：根据最近消息推断", "活动记录："]
+                lines.extend(f"{x['created_at']}  {x['detail']}" for x in recent)
+                self.activity_widget.setText("\n".join(lines))
         elif event.get("type") == "contact" and event.get("phone"):
             existing = self.contact_store.get(account.account_id, contact_id) or {}
             try:
@@ -483,6 +498,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(activity_title)
         activity = QLabel("在线状态：暂未公开\n待机状态：暂未读取\n网络变化：等待数据", objectName="clientCard")
         activity.setWordWrap(True)
+        self.activity_widget = activity
         layout.addWidget(activity)
         proxy_button = QPushButton("独立代理设置")
         proxy_button.clicked.connect(self._edit_proxy)
