@@ -16,7 +16,7 @@ SetupIconFile=..\build\icon.ico
 UninstallDisplayIcon={app}\ZhuoziqiangWhatsApp.exe
 
 [Files]
-Source: "dist\ZhuoziqiangWhatsApp\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "dist\ZhuoziqiangWhatsApp.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\卓子强 WhatsApp 聚合器"; Filename: "{app}\ZhuoziqiangWhatsApp.exe"
