@@ -1,4 +1,4 @@
-name: Build and Security Check Windows EXE
+name: Build and Package PyQt6 Windows Installer
 
 on:
   workflow_dispatch:
@@ -18,39 +18,42 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: Install PyQt6 dependencies
+      - name: Install dependencies
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r pyqt6_app/requirements.txt pyinstaller
-      - name: Run PyQt6 smoke tests
+      - name: Run checks
         shell: pwsh
         run: |
           python -m compileall -q pyqt6_app
           python pyqt6_app/build_check.py
           python pyqt6_app/windows_smoke_test.py
-      - name: Build PyQt6 executables
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build application
         shell: pwsh
         run: |
           Set-Location pyqt6_app
-          pyinstaller --noconfirm --clean --distpath dist/main pyinstaller.spec
-          pyinstaller --noconfirm --clean --distpath dist/account account_process.spec
-          New-Item -ItemType Directory -Force dist/ZhuoziqiangWhatsApp | Out-Null
-          Copy-Item dist/account/ZhuoziqiangAccountProcess.exe dist/ZhuoziqiangWhatsApp/ -Force
-          Copy-Item dist/main/ZhuoziqiangWhatsApp.exe dist/ZhuoziqiangWhatsApp/ -Force
-      - name: Verify PyQt6 executables
+          ./build_windows.ps1
+      - name: Build installer
         shell: pwsh
         run: |
-          if (!(Test-Path pyqt6_app/dist/ZhuoziqiangWhatsApp/ZhuoziqiangWhatsApp.exe)) { throw 'PyQt6 main EXE missing' }
-          if (!(Test-Path pyqt6_app/dist/ZhuoziqiangWhatsApp/ZhuoziqiangAccountProcess.exe)) { throw 'PyQt6 account process EXE missing' }
-      - name: Package PyQt6 build
-        shell: pwsh
-        run: Compress-Archive -Path pyqt6_app/dist/ZhuoziqiangWhatsApp/* -DestinationPath "ZhuoziqiangWhatsApp-PyQt6-$env:GITHUB_RUN_NUMBER.zip" -CompressionLevel Optimal
-      - name: Publish PyQt6 prerelease
+          Set-Location pyqt6_app
+          ./package_windows.ps1
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zhuoziqiang-WhatsApp-Installer-${{ github.run_number }}
+          path: pyqt6_app/installer/*.exe
+          if-no-files-found: error
+      - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: pyqt6-build-${{ github.run_number }}
+          RELEASE_TAG: pyqt6-installer-${{ github.run_number }}
         run: |
-          gh release create $env:RELEASE_TAG "ZhuoziqiangWhatsApp-PyQt6-$env:GITHUB_RUN_NUMBER.zip" --repo $env:GH_REPO --title "PyQt6 Windows build $env:GITHUB_RUN_NUMBER" --notes "PyQt6 package. Smoke tests and packaging completed on GitHub Actions. Source commit: $env:GITHUB_SHA" --prerelease
+          $installer = Get-ChildItem pyqt6_app/installer/*.exe | Select-Object -First 1
+          gh release create $env:RELEASE_TAG $installer.FullName --repo $env:GH_REPO --title "卓子强 WhatsApp Windows 安装包 $env:GITHUB_RUN_NUMBER" --notes "全新 PyQt6 工作台 UI，Windows 安装程序。构建提交：$env:GITHUB_SHA" --prerelease
