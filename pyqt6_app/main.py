@@ -2,7 +2,8 @@
 from __future__ import annotations
 import sys, json
 from pathlib import Path
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtNetwork import QNetworkProxy
 from PyQt6.QtWidgets import (
     QApplication, QFrame, QLabel, QMainWindow, QPushButton, QHBoxLayout,
     QListWidget, QListWidgetItem, QLineEdit, QPlainTextEdit, QVBoxLayout,
@@ -18,8 +19,54 @@ from zq_whatsapp.core.account_process_manager import AccountProcessManager
 
 try:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
+    from PyQt6.QtWebEngineCore import QWebEnginePage
 except ImportError:
     QWebEngineView = None
+    QWebEnginePage = None
+
+WEB_OBSERVER = r'''(() => {
+  if (window.__zqObserverInstalled) return;
+  window.__zqObserverInstalled = true;
+  const emit = (type, data) => console.log("ZQ_EVENT " + JSON.stringify({type, ...data}));
+  const translate = async (node, text) => {
+    if (!text || node.querySelector('.zq-pyqt-translation')) return;
+    try {
+      const url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q=' + encodeURIComponent(text);
+      const response = await fetch(url);
+      const data = await response.json();
+      const value = (data[0] || []).map(x => x[0] || '').join('').trim();
+      if (!value || value === text) return;
+      const box = document.createElement('div');
+      box.className = 'zq-pyqt-translation';
+      box.textContent = '中文 · Google：' + value;
+      box.style.cssText = 'margin-top:5px;padding:4px 8px;border-left:2px solid #35d09a;color:#9bdcc5;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere';
+      node.appendChild(box);
+    } catch (error) { emit('translation_error', {message: error.message}); }
+  };
+  const read = () => {
+    const header = document.querySelector('#main header');
+    const name = header?.innerText?.split('\n')[0]?.trim() || '';
+    const drawer = [...document.querySelectorAll('[data-testid*=contact-info],[data-testid*=drawer],[role=dialog]')].find(x => x.offsetParent !== null);
+    const phone = (drawer?.innerText || '').match(/\+?[0-9][0-9\s().-]{7,}/)?.[0]?.trim() || '';
+    if (phone) emit('contact', {name, phone});
+    document.querySelectorAll('#main .message-in,#main .message-out').forEach((node, index) => {
+      const text = node.querySelector('.selectable-text')?.innerText?.trim();
+      if (!text || node.dataset.zqSent) return;
+      node.dataset.zqSent = '1';
+      emit('message', {name, text, incoming: node.classList.contains('message-in'), key: node.getAttribute('data-id') || String(index)});
+      if (!/^[\u4e00-\u9fa5\s\d\p{P}]+$/u.test(text)) translate(node, text);
+    });
+  };
+  new MutationObserver(read).observe(document.body, {subtree:true, childList:true, characterData:true});
+  setInterval(read, 1500); read();
+})()'''
+
+class WhatsAppPage(QWebEnginePage if QWebEnginePage else object):
+    event_received = pyqtSignal(str)
+    def javaScriptConsoleMessage(self, level, message, line, source):
+        if message.startswith('ZQ_EVENT '):
+            self.event_received.emit(message[9:])
+        super().javaScriptConsoleMessage(level, message, line, source)
 
 DARK_QSS = """
 QMainWindow, QWidget { background:#09131b; color:#e7f0f3; font-family:'Segoe UI'; }
@@ -186,9 +233,73 @@ class MainWindow(QMainWindow):
         # 账号页面直接运行在主窗口内。旧实现同时启动 account_process.exe，
         # 会产生第二个空窗口，并与嵌入式 WebEngine 争用 Profile，导致
         # Windows QtWebEngine 报 [Errno 22] Invalid argument。
+        saved_proxy = self.database.load_proxy(account.account_id)
+        if saved_proxy and saved_proxy[0] and saved_proxy[1]:
+            proxy_url = saved_proxy[1]
+            scheme, address = (proxy_url.split('://', 1) + [''])[:2] if '://' in proxy_url else ('http', proxy_url)
+            host, _, port = address.rpartition(':')
+            proxy = QNetworkProxy(QNetworkProxy.ProxyType.Socks5Proxy if scheme == 'socks5' else QNetworkProxy.ProxyType.HttpProxy,
+                                  host, int(port or 80), saved_proxy[2], saved_proxy[3])
+            QNetworkProxy.setApplicationProxy(proxy)
+        else:
+            QNetworkProxy.setApplicationProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))
         profile = self.profile_manager.get(account)
-        self.web_view.setPage(profile.newPage())
+        page = WhatsAppPage(profile)
+        page.event_received.connect(lambda payload, row=row: self._handle_web_event(row, payload))
+        page.loadFinished.connect(lambda ok, p=page: p.runJavaScript(WEB_OBSERVER) if ok else None)
+        self.web_view.setPage(page)
         self.web_view.setUrl("https://web.whatsapp.com/")
+
+    def _handle_web_event(self, row, payload):
+        try:
+            event = json.loads(payload)
+        except json.JSONDecodeError:
+            return
+        if row < 0 or row >= len(self.accounts):
+            return
+        account = self.accounts[row]
+        contact_id = event.get("name") or self.active_contact_id or "unknown"
+        if event.get("type") == "message":
+            contact = self.contact_store.get(account.account_id, contact_id)
+            self.active_contact_id = contact_id
+            self.client_name.setText(contact_id)
+            self.client_phone.setText(f"电话：{contact.get('phone') if contact else '暂未读取'}")
+            self.client_region.setText(f"地区：{contact.get('region') if contact else '暂未读取'}")
+            self.client_time.setText(f"时区：{contact.get('timezone') if contact else '暂未读取'}")
+            self.loading_note = True
+            self.note_widget.setPlainText(contact.get("note", "") if contact else "")
+            self.loading_note = False
+            if not contact:
+                self.contact_store.save(account.account_id, contact_id, contact_id, note="")
+            self._set_account_status(row, "有新消息")
+        elif event.get("type") == "contact" and event.get("phone"):
+            existing = self.contact_store.get(account.account_id, contact_id) or {}
+            try:
+                parsed = parse_phone(event["phone"])
+            except ValueError:
+                return
+            self.contact_store.save(account.account_id, contact_id, existing.get("name", contact_id), parsed["number"],
+                                    parsed.get("region", ""), ",".join(parsed.get("zones", [])), existing.get("note", ""))
+            self.client_phone.setText(f"电话：{parsed['number']}")
+            self.client_region.setText(f"地区：{parsed.get('region') or '暂未读取'}")
+            self.client_time.setText(f"时区：{', '.join(parsed.get('zones', [])) or '暂未读取'}")
+
+    def _manual_parse_phone(self):
+        if self.current_account_row < 0 or not self.active_contact_id:
+            QMessageBox.information(self, "电话号码", "请先打开一个聊天")
+            return
+        try:
+            parsed = parse_phone(self.phone_input.text().strip())
+        except (ValueError, Exception) as error:
+            QMessageBox.warning(self, "电话号码无效", str(error))
+            return
+        account = self.accounts[self.current_account_row]
+        existing = self.contact_store.get(account.account_id, self.active_contact_id) or {}
+        self.contact_store.save(account.account_id, self.active_contact_id, existing.get("name", self.active_contact_id),
+                                parsed["number"], parsed.get("region", ""), ",".join(parsed.get("zones", [])), existing.get("note", ""))
+        self.client_phone.setText(f"电话：{parsed['number']}")
+        self.client_region.setText(f"地区：{parsed.get('region') or '暂未读取'}")
+        self.client_time.setText(f"时区：{', '.join(parsed.get('zones', [])) or '暂未读取'}")
 
     def _set_account_status(self, row: int, status: str):
         if not hasattr(self, "account_list") or row < 0 or row >= self.account_list.count():
@@ -319,6 +430,14 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.client_phone)
         layout.addWidget(self.client_region)
         layout.addWidget(self.client_time)
+        phone_row = QHBoxLayout()
+        self.phone_input = QLineEdit()
+        self.phone_input.setPlaceholderText("手动输入国际号码，例如 +54...")
+        parse_button = QPushButton("解析")
+        parse_button.clicked.connect(self._manual_parse_phone)
+        phone_row.addWidget(self.phone_input, 1)
+        phone_row.addWidget(parse_button)
+        layout.addLayout(phone_row)
         layout.addWidget(QLabel("跟进备注", objectName="sectionTitle"))
         note = QPlainTextEdit()
         note.setPlaceholderText("记录客户需求或下次跟进计划…")
