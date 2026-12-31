@@ -162,11 +162,8 @@ class MainWindow(QMainWindow):
             tool.setFixedHeight(28)
             layout.addWidget(tool)
         layout.addStretch()
-        for label, callback in (("—", self.showMinimized), ("□", self._toggle_maximize), ("×", self.close)):
-            button = QPushButton(label)
-            button.setFixedSize(38, 28)
-            button.clicked.connect(callback)
-            layout.addWidget(button)
+        # 使用 Windows 原生标题栏的最小化、最大化和关闭按钮。
+        # 内容区不再重复绘制一组窗口控制按钮。
         return bar
 
     def _toggle_maximize(self):
