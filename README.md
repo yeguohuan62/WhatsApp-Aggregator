@@ -8,7 +8,7 @@ Windows 桌面版 WhatsApp 多账号管理工具，基于 Electron。
 
 ## 本地开发
 
-要求：Windows、Node.js 22、Python 3.11。
+要求：Windows、Node.js 22。
 
 ```powershell
 npm ci --omit=peer
