@@ -266,23 +266,19 @@ class MainWindow(QMainWindow):
         self.composer.clear()
 
     def _select_account(self, row: int):
-        if self.web_view is None or row < 0 or row >= len(self.accounts):
+        if row < 0 or row >= len(self.accounts):
             return
         account = self.accounts[row]
         self.current_account_row = row
         self._set_account_status(row, "连接中")
-        # 账号页面直接运行在主窗口内。旧实现同时启动 account_process.exe，
-        # 会产生第二个空窗口，并与嵌入式 WebEngine 争用 Profile，导致
-        # Windows QtWebEngine 报 [Errno 22] Invalid argument。
         saved_proxy = self.database.load_proxy(account.account_id)
-        proxy_config = ProxyConfig(bool(saved_proxy[0]), saved_proxy[1], saved_proxy[2], saved_proxy[3]) if saved_proxy else None
-        self.proxy_controller.apply(account.account_id, proxy_config)
-        profile = self.profile_manager.get(account)
-        page = WhatsAppPage(profile)
-        page.event_received.connect(lambda payload, row=row: self._handle_web_event(row, payload))
-        page.loadFinished.connect(lambda ok, p=page: p.runJavaScript(WEB_OBSERVER) if ok else None)
-        self.web_view.setPage(page)
-        self.web_view.setUrl("https://web.whatsapp.com/")
+        proxy_url = saved_proxy[1] if saved_proxy and saved_proxy[0] else ""
+        process = self.process_manager.start(account.account_id, self.profile_manager.root / account.storage_name, proxy_url)
+        process.readyReadStandardOutput.connect(lambda row=row, p=process: self._process_output(row, p))
+        process.errorOccurred.connect(lambda _error, row=row: self._set_account_status(row, "启动失败"))
+        process.finished.connect(lambda _code, _status, row=row, account_id=account.account_id: self._process_finished(row, account_id))
+        if self.web_view is not None:
+            self.web_view.setHtml("<body style='background:#0b171f;color:#b8c8d0;font:16px Segoe UI'><div style='padding:48px'><h1 style='color:#effffc'>账号窗口已独立启动</h1><p>当前账号使用独立进程、独立会话和独立代理。</p></div></body>")
 
     def _handle_web_event(self, row, payload):
         try:
