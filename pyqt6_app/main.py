@@ -98,6 +98,12 @@ QListWidget::item:selected { background:#175047; color:#ffffff; }
 QLineEdit, QPlainTextEdit { background:#102630; border:1px solid #274855; border-radius:9px; padding:9px; color:#e7f0f3; }
 QLineEdit:focus, QPlainTextEdit:focus { border-color:#4ee0ba; }
 QLabel#sectionTitle { color:#78a4b0; font-size:11px; font-weight:700; letter-spacing:1px; }
+QLabel#railTitle { color:#f2ffff; font-size:13px; font-weight:700; }
+QLabel#railHint { color:#6f919c; font-size:10px; }
+QPushButton#primaryAction { background:#1ed39a; color:#05251d; border:0; font-weight:700; padding:10px; }
+QPushButton#primaryAction:hover { background:#61efc1; }
+QPushButton#toolButton { background:#111f2a; border:1px solid #1d3a48; border-radius:12px; color:#c5e0e5; }
+QPushButton#toolButton:hover, QPushButton#toolButton:checked { background:#174b4a; border-color:#4ee0ba; color:white; }
 """
 
 class MainWindow(QMainWindow):
@@ -170,9 +176,9 @@ class MainWindow(QMainWindow):
         rail = QFrame(objectName="accountRail")
         rail.setFixedWidth(220)
         layout = QVBoxLayout(rail)
-        layout.addWidget(QLabel("账号工作区", objectName="sectionTitle"))
-        layout.addWidget(QLabel("独立会话 · 本地保存", objectName="subtitle"))
-        add = QPushButton("＋ 添加账号")
+        layout.addWidget(QLabel("账号工作区", objectName="railTitle"))
+        layout.addWidget(QLabel("独立会话 · 本地保存", objectName="railHint"))
+        add = QPushButton("＋  添加 WhatsApp 账号", objectName="primaryAction")
         add.clicked.connect(self._add_account)
         layout.addWidget(add)
         accounts = QListWidget()
@@ -185,7 +191,9 @@ class MainWindow(QMainWindow):
         remove = QPushButton("删除当前账号")
         remove.clicked.connect(self._remove_account)
         layout.addWidget(remove)
-        layout.addWidget(QPushButton("⚙ 设置"))
+        settings = QPushButton("⚙  工作台设置")
+        settings.setObjectName("toolButton")
+        layout.addWidget(settings)
         return rail
 
     def _add_account(self):
@@ -230,9 +238,15 @@ class MainWindow(QMainWindow):
             layout.addWidget(placeholder, 1)
         else:
             self.web_view = QWebEngineView()
+            self.web_view.hide()
             self.web_view.loadStarted.connect(lambda: self._set_account_status(self.current_account_row, "加载中"))
             self.web_view.loadFinished.connect(lambda ok: self._network_activity(ok))
             self.web_view.setHtml("<body style='background:#0b171f;color:#b8c8d0;font:16px Segoe UI'><div style='padding:54px;max-width:760px'><div style='color:#5fe0b9;font-size:12px;letter-spacing:2px'>ZHUOZIQIANG WORKSPACE</div><h1 style='color:#effffc;font-size:34px;margin:14px 0'>你的 WhatsApp 工作台</h1><p style='font-size:17px'>集中管理账号、客户资料、翻译和跟进记录。</p><div style='display:flex;gap:14px;margin-top:34px'><div style='background:#102630;border:1px solid #285767;border-radius:14px;padding:18px;width:190px'><b style='color:#5fe0b9;font-size:24px'>01</b><br><span>选择账号</span><br><small>打开独立会话</small></div><div style='background:#102630;border:1px solid #285767;border-radius:14px;padding:18px;width:190px'><b style='color:#5fe0b9;font-size:24px'>02</b><br><span>连接 WhatsApp</span><br><small>每个账号独立运行</small></div><div style='background:#102630;border:1px solid #285767;border-radius:14px;padding:18px;width:190px'><b style='color:#5fe0b9;font-size:24px'>03</b><br><span>开始工作</span><br><small>翻译和客户记录同步</small></div></div></div></body>")
+            welcome = QLabel("<div style='padding:58px'><div style='color:#5fe0b9;font-size:12px;letter-spacing:2px'>ZHUOZIQIANG WORKSPACE</div><h1 style='color:#effffc;font-size:34px'>你的 WhatsApp 工作台</h1><p style='font-size:17px;color:#b8c8d0'>集中管理账号、客户资料、翻译和跟进记录。</p><div style='margin-top:28px;color:#8fb0ba'>① 从左侧选择账号　② 登录 WhatsApp Web　③ 开始处理客户</div></div>")
+            welcome.setObjectName("welcomePanel")
+            welcome.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            self.welcome_panel = welcome
+            layout.addWidget(welcome, 1)
             layout.addWidget(self.web_view, 1)
         composer_row = QHBoxLayout()
         composer = QLineEdit()
@@ -282,6 +296,8 @@ class MainWindow(QMainWindow):
         page.event_received.connect(lambda payload, row=row: self._handle_web_event(row, payload))
         page.loadFinished.connect(lambda ok, p=page: p.runJavaScript(WEB_OBSERVER) if ok else None)
         self.web_view.setPage(page)
+        self.welcome_panel.hide()
+        self.web_view.show()
         self.web_view.setUrl("https://web.whatsapp.com/")
 
     def _handle_web_event(self, row, payload):
@@ -434,11 +450,12 @@ class MainWindow(QMainWindow):
         rail_layout = QVBoxLayout(rail)
         rail_layout.setContentsMargins(5, 8, 5, 8)
         rail_layout.setSpacing(8)
-        tools = [("客户", "客户资料"), ("译", "自动翻译"), ("记", "跟进备注"),
-                 ("代", "独立代理"), ("活", "客户活动")]
+        tools = [("▣", "客户资料"), ("文", "自动翻译"), ("✎", "跟进备注"),
+                 ("⇄", "独立代理"), ("◔", "客户活动")]
         self.utility_buttons = []
         for short, title in tools:
             button = QPushButton(short)
+            button.setObjectName("toolButton")
             button.setToolTip(title)
             button.setCheckable(True)
             button.setFixedSize(44, 42)
