@@ -22,23 +22,27 @@ except ImportError:
     QWebEngineView = None
 
 DARK_QSS = """
-QMainWindow, QWidget { background:#0f171f; color:#e8f0f2; font-family:'Segoe UI'; }
-QFrame#titleBar { background:#15232d; border-bottom:1px solid #263b47; }
-QFrame#accountRail, QFrame#utilityRail, QFrame#utilityPanel { background:#121d25; border:1px solid #22343f; }
-QPushButton { background:#1c2d38; color:#e8f0f2; border:1px solid #2e4654; border-radius:8px; padding:7px 11px; }
-QPushButton:hover { background:#244150; border-color:#43d9b1; }
-QPushButton:checked { background:#176d69; border-color:#43d9b1; color:#ffffff; }
+QMainWindow, QWidget { background:#09131b; color:#e7f0f3; font-family:'Segoe UI'; }
+QFrame#titleBar { background:#0d202b; border-bottom:1px solid #1e3a48; }
+QFrame#accountRail { background:#0e1d27; border:1px solid #1c3542; border-radius:14px; }
+QFrame#utilityRail, QFrame#utilityPanel { background:#0d1b24; border:1px solid #1c3542; border-radius:14px; }
+QPushButton { background:#142b37; color:#e7f0f3; border:1px solid #284754; border-radius:9px; padding:8px 12px; }
+QPushButton:hover { background:#1d4550; border-color:#4ee0ba; }
+QPushButton:checked { background:#157a70; border-color:#63e8c5; color:#fff; }
 QFrame#rightTools { background:transparent; border:0; }
-QFrame#utilityPanel { border-radius:10px; padding:4px; }
-QFrame#utilityRail { border-radius:10px; }
+QFrame#utilityPanel { padding:4px; }
 QFrame#utilityRail QPushButton { padding:2px; font-size:11px; }
-QLabel#clientCard { background:#172832; border:1px solid #2d4654; border-radius:8px; padding:9px; }
-QPushButton:checked { background:#176d69; border-color:#43d9b1; color:#ffffff; }
+QLabel#brand { font-size:16px; font-weight:700; color:#ffffff; }
+QLabel#subtitle { color:#7fa4b1; font-size:11px; }
+QLabel#clientCard { background:#122b35; border:1px solid #235363; border-radius:10px; padding:10px; }
+QLabel#welcomeTitle { font-size:26px; font-weight:700; color:#effffc; }
+QLabel#welcomeText { color:#91b1bb; font-size:14px; }
 QListWidget { background:transparent; border:0; outline:0; }
-QListWidget::item { padding:10px; border-radius:8px; }
-QListWidget::item:selected { background:#1c4b4a; color:#ffffff; }
-QLineEdit, QPlainTextEdit { background:#162630; border:1px solid #2d4654; border-radius:8px; padding:8px; color:#e8f0f2; }
-QLabel#sectionTitle { color:#91a8b4; font-size:11px; font-weight:600; }
+QListWidget::item { padding:12px 10px; border-radius:9px; margin:2px 0; }
+QListWidget::item:selected { background:#175047; color:#ffffff; }
+QLineEdit, QPlainTextEdit { background:#102630; border:1px solid #274855; border-radius:9px; padding:9px; color:#e7f0f3; }
+QLineEdit:focus, QPlainTextEdit:focus { border-color:#4ee0ba; }
+QLabel#sectionTitle { color:#78a4b0; font-size:11px; font-weight:700; letter-spacing:1px; }
 """
 
 class MainWindow(QMainWindow):
@@ -84,9 +88,10 @@ class MainWindow(QMainWindow):
         bar.setFixedHeight(42)
         layout = QHBoxLayout(bar)
         layout.setContentsMargins(14, 0, 8, 0)
-        title = QLabel("卓子强 WhatsApp 聚合器")
-        title.setStyleSheet("font-size:14px;font-weight:650;")
+        title = QLabel("卓子强 WhatsApp 聚合器", objectName="brand")
         layout.addWidget(title)
+        subtitle = QLabel("多账号工作台", objectName="subtitle")
+        layout.addWidget(subtitle)
         layout.addSpacing(18)
         for label in ("◉", "◌", "⌕", "♙", "⚙"):
             tool = QPushButton(label)
@@ -108,7 +113,8 @@ class MainWindow(QMainWindow):
         rail = QFrame(objectName="accountRail")
         rail.setFixedWidth(220)
         layout = QVBoxLayout(rail)
-        layout.addWidget(QLabel("账号", objectName="sectionTitle"))
+        layout.addWidget(QLabel("账号工作区", objectName="sectionTitle"))
+        layout.addWidget(QLabel("独立会话 · 本地保存", objectName="subtitle"))
         add = QPushButton("＋ 添加账号")
         add.clicked.connect(self._add_account)
         layout.addWidget(add)
@@ -151,7 +157,11 @@ class MainWindow(QMainWindow):
     def _chat_area(self):
         frame = QFrame()
         layout = QVBoxLayout(frame)
-        layout.addWidget(QLabel("WhatsApp Web", objectName="sectionTitle"))
+        header = QHBoxLayout()
+        header.addWidget(QLabel("会话中心", objectName="sectionTitle"))
+        header.addStretch()
+        header.addWidget(QLabel("WhatsApp Web", objectName="subtitle"))
+        layout.addLayout(header)
         if QWebEngineView is None:
             placeholder = QLabel("QtWebEngine 尚未安装\n安装 requirements.txt 后接入 WhatsApp Web")
             placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -160,10 +170,10 @@ class MainWindow(QMainWindow):
             self.web_view = QWebEngineView()
             self.web_view.loadStarted.connect(lambda: self._set_account_status(self.current_account_row, "加载中"))
             self.web_view.loadFinished.connect(lambda ok: self._set_account_status(self.current_account_row, "已打开" if ok else "连接失败"))
-            self.web_view.setHtml("<body style='background:#101820;color:#b8c8d0;font:16px Segoe UI'><p>请选择账号开始加载 WhatsApp Web</p></body>")
+            self.web_view.setHtml("<body style='background:#0b171f;color:#b8c8d0;font:16px Segoe UI'><div style='padding:48px'><h1 style='color:#effffc'>准备开始工作</h1><p>从左侧选择一个账号，加载独立 WhatsApp Web 会话。</p><p style='color:#6f9aa6'>账号数据、备注和代理配置会按账号分别保存。</p></div></body>")
             layout.addWidget(self.web_view, 1)
         composer = QLineEdit()
-        composer.setPlaceholderText("输入消息…")
+        composer.setPlaceholderText("输入消息，或等待 WhatsApp Web 加载…")
         layout.addWidget(composer)
         return frame
 
@@ -173,12 +183,9 @@ class MainWindow(QMainWindow):
         account = self.accounts[row]
         self.current_account_row = row
         self._set_account_status(row, "连接中")
-        saved_proxy = self.database.load_proxy(account.account_id)
-        proxy_url = saved_proxy[1] if saved_proxy and saved_proxy[0] else ""
-        process = self.process_manager.start(account.account_id, self.profile_manager.root / account.storage_name, proxy_url)
-        process.readyReadStandardOutput.connect(lambda row=row, p=process: self._process_output(row, p))
-        process.errorOccurred.connect(lambda _error, row=row: self._set_account_status(row, "启动失败"))
-        process.finished.connect(lambda _code, _status, row=row, account_id=account.account_id: self._process_finished(row, account_id))
+        # 账号页面直接运行在主窗口内。旧实现同时启动 account_process.exe，
+        # 会产生第二个空窗口，并与嵌入式 WebEngine 争用 Profile，导致
+        # Windows QtWebEngine 报 [Errno 22] Invalid argument。
         profile = self.profile_manager.get(account)
         self.web_view.setPage(profile.newPage())
         self.web_view.setUrl("https://web.whatsapp.com/")
@@ -374,7 +381,6 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, "代理测试", f"{message}" + (f"\n延迟：{latency} ms" if latency is not None else ""))
 
     def closeEvent(self, event):
-        self.process_manager.stop_all()
         super().closeEvent(event)
 
 
