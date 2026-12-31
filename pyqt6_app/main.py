@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 )
 from zq_whatsapp.core.profiles import AccountProfile, AccountProfileManager
 from zq_whatsapp.core.database import AccountDatabase
-from zq_whatsapp.core.proxy import ProxyConfig
+from zq_whatsapp.core.proxy import ProxyConfig, ActiveProxyController
 from zq_whatsapp.core.proxy_test import test_proxy
 from zq_whatsapp.core.contact_store import ContactStore
 from zq_whatsapp.core.phone import parse_phone
@@ -112,6 +112,7 @@ class MainWindow(QMainWindow):
             self.database.save_account("account-2", "账号 2", "account-2")
         self.profile_manager = AccountProfileManager(data_root / "accounts")
         self.process_manager = AccountProcessManager(Path(__file__).resolve().parent)
+        self.proxy_controller = ActiveProxyController()
         self.accounts = [AccountProfile(row[0], row[1], row[2]) for row in self.database.list_accounts()]
         self.web_view = None
         self.current_account_row = -1
@@ -227,7 +228,7 @@ class MainWindow(QMainWindow):
         else:
             self.web_view = QWebEngineView()
             self.web_view.loadStarted.connect(lambda: self._set_account_status(self.current_account_row, "加载中"))
-            self.web_view.loadFinished.connect(lambda ok: self._set_account_status(self.current_account_row, "已打开" if ok else "连接失败"))
+            self.web_view.loadFinished.connect(lambda ok: self._network_activity(ok))
             self.web_view.setHtml("<body style='background:#0b171f;color:#b8c8d0;font:16px Segoe UI'><div style='padding:48px'><h1 style='color:#effffc'>准备开始工作</h1><p>从左侧选择一个账号，加载独立 WhatsApp Web 会话。</p><p style='color:#6f9aa6'>账号数据、备注和代理配置会按账号分别保存。</p></div></body>")
             layout.addWidget(self.web_view, 1)
         composer_row = QHBoxLayout()
@@ -241,6 +242,12 @@ class MainWindow(QMainWindow):
         composer_row.addWidget(send)
         layout.addLayout(composer_row)
         return frame
+
+    def _network_activity(self, ok):
+        self._set_account_status(self.current_account_row, "已打开" if ok else "连接失败")
+        if self.current_account_row >= 0 and self.active_contact_id:
+            account = self.accounts[self.current_account_row]
+            self.contact_store.record_activity(account.account_id, self.active_contact_id, "network", "页面加载成功" if ok else "页面加载失败")
 
     def _send_message(self):
         text = self.composer.text().strip()
@@ -268,15 +275,8 @@ class MainWindow(QMainWindow):
         # 会产生第二个空窗口，并与嵌入式 WebEngine 争用 Profile，导致
         # Windows QtWebEngine 报 [Errno 22] Invalid argument。
         saved_proxy = self.database.load_proxy(account.account_id)
-        if saved_proxy and saved_proxy[0] and saved_proxy[1]:
-            proxy_url = saved_proxy[1]
-            scheme, address = (proxy_url.split('://', 1) + [''])[:2] if '://' in proxy_url else ('http', proxy_url)
-            host, _, port = address.rpartition(':')
-            proxy = QNetworkProxy(QNetworkProxy.ProxyType.Socks5Proxy if scheme == 'socks5' else QNetworkProxy.ProxyType.HttpProxy,
-                                  host, int(port or 80), saved_proxy[2], saved_proxy[3])
-            QNetworkProxy.setApplicationProxy(proxy)
-        else:
-            QNetworkProxy.setApplicationProxy(QNetworkProxy(QNetworkProxy.ProxyType.NoProxy))
+        proxy_config = ProxyConfig(bool(saved_proxy[0]), saved_proxy[1], saved_proxy[2], saved_proxy[3]) if saved_proxy else None
+        self.proxy_controller.apply(account.account_id, proxy_config)
         profile = self.profile_manager.get(account)
         page = WhatsAppPage(profile)
         page.event_received.connect(lambda payload, row=row: self._handle_web_event(row, payload))
